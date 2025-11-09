@@ -1,0 +1,799 @@
+"""Machine management commands."""
+
+
+import typer
+from rich.console import Console
+from rich.progress import Progress, SpinnerColumn, TextColumn
+
+from htb_admin.api.client import HTBAuthenticationError, HTBClient
+from htb_admin.api.machines import MachineAPI
+from htb_admin.config import load_config
+from htb_admin.utils.formatters import (
+    print_error,
+    print_info,
+    print_success,
+    print_warning,
+)
+from htb_admin.utils.hosts_manager import HostsManager
+
+console = Console()
+app = typer.Typer(
+    help="Machine management commands",
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+
+# Sub-apps for hosts and vhost
+hosts_app = typer.Typer(
+    help="Hosts file management",
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+vhost_app = typer.Typer(
+    help="Virtual host management",
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+
+app.add_typer(hosts_app, name="hosts")
+app.add_typer(vhost_app, name="vhost")
+
+
+@app.command(name="start")
+def start(
+    ctx: typer.Context,
+    machine_name: str | None = typer.Argument(None, help="Machine name to start (optional if --wait-release is used)"),
+    wait_release: bool = typer.Option(False, "--wait-release", help="Wait for release time and auto-detect upcoming machine"),
+    release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
+    no_hosts: bool = typer.Option(False, "--no-hosts", help="Don't update hosts file"),
+    run_hook: str | None = typer.Option(None, "--run-hook", help="Custom hook script to run"),
+    daemon: bool = typer.Option(False, "--daemon", help="Run in background"),
+    max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for IP"),
+    retry_delay: float = typer.Option(10.0, "--retry-delay", help="Delay between retries in seconds"),
+) -> None:
+    """Start a machine instance."""
+    config = load_config()
+
+    # Get root permission status from context
+    has_root = ctx.obj.get("has_root", False) if ctx.obj else False
+
+    try:
+        with HTBClient() as client:
+            machine_api = MachineAPI(client)
+
+            # Determine which machine to spawn
+            if wait_release and not machine_name:
+                # Auto-detect unreleased machine
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description="Detecting upcoming machine release...", total=None)
+                    machine = machine_api.get_unreleased_machine()
+
+                if not machine:
+                    print_error("No upcoming machine release found")
+                    print_info("Please specify a machine name or wait until a new machine is announced")
+                    raise typer.Exit(1)
+
+                print_success(f"Detected upcoming release: {machine.name}")
+            elif machine_name:
+                # Search for machine by name
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description=f"Searching for machine '{machine_name}'...", total=None)
+                    machine = machine_api.search_machine(machine_name)
+            else:
+                # Neither wait_release nor machine_name provided
+                print_error("Machine name is required unless using --wait-release")
+                print_info("Usage: htb-admin machine start <name>")
+                print_info("   Or: htb-admin machine start --wait-release  (auto-detects upcoming release)")
+                raise typer.Exit(1)
+
+            if not machine:
+                print_error(f"Machine '{machine_name}' not found")
+                raise typer.Exit(1)
+
+            print_success(f"Found machine: {machine.name}")
+
+            # Check if wait-release is needed
+            if wait_release:
+                from htb_admin.utils.scheduler import (
+                    ReleaseScheduler,
+                    get_release_time_from_api,
+                    parse_release_time,
+                )
+
+                # Determine release time
+                if release_time:
+                    # Manual override provided
+                    try:
+                        target_time = parse_release_time(release_time)
+                        print_info(f"Using manual release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+                    except ValueError as e:
+                        print_error(str(e))
+                        raise typer.Exit(1)
+                else:
+                    # Try to get release time from API
+                    target_time = get_release_time_from_api(machine)
+                    if target_time:
+                        print_info(f"Auto-detected release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+                    else:
+                        print_error(f"Could not auto-detect release time for '{machine.name}'")
+                        print_info("Please provide release time manually with: --release-time 'YYYY-MM-DD HH:MM:SS'")
+                        raise typer.Exit(1)
+
+                # Schedule the spawn
+                scheduler = ReleaseScheduler(target_time)
+                success = scheduler.wait_for_release(machine.name, daemon=daemon)
+
+                if not success:
+                    # User cancelled
+                    raise typer.Exit(0)
+
+            # Start machine
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,
+            ) as progress:
+                progress.add_task(description=f"Starting {machine.name}...", total=None)
+                instance = machine_api.spawn_machine(machine.id, max_retries=max_retries, retry_delay=retry_delay)
+
+            print_success("Machine started successfully!")
+            console.print(f"IP: [yellow]{instance.ip}[/yellow]")
+
+            # Update hosts file
+            if not no_hosts and config.hosts.auto_update:
+                if not has_root:
+                    print_warning("Not running with sudo/root permissions")
+                    print_info(f"To auto-update hosts file, run: sudo htb-admin machine start {machine_name}")
+                    print_info(f"Or manually add: sudo htb-admin machine hosts add {machine.name}")
+                else:
+                    try:
+                        hosts_mgr = HostsManager()
+                        hosts_mgr.add_entry(instance.ip, machine.name)
+                        print_success(f"Added to hosts file: {instance.ip} {machine.name.lower()}.htb")
+                    except PermissionError:
+                        print_warning("Failed to update hosts file (permission denied)")
+                        print_info(f"Run manually: sudo htb-admin machine hosts add {machine.name.lower()}")
+                    except Exception as e:
+                        print_error(f"Failed to update hosts file: {str(e)}")
+
+            # Run hook if specified
+            if run_hook:
+                print_info("Custom hooks will be implemented in Phase 3")
+
+    except HTBAuthenticationError:
+        print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to start machine: {str(e)}")
+        raise typer.Exit(1)
+
+
+@app.command()
+def stop(
+    machine_name: str | None = typer.Argument(None, help="Machine name to stop (optional, stops active machine if not specified)"),
+) -> None:
+    """Stop an active machine instance."""
+    try:
+        with HTBClient() as client:
+            machine_api = MachineAPI(client)
+
+            if machine_name:
+                # Stop specific machine by name
+                machine = machine_api.search_machine(machine_name)
+
+                if not machine:
+                    print_error(f"Machine '{machine_name}' not found")
+                    raise typer.Exit(1)
+
+                machine_id = machine.id
+                display_name = machine.name
+            else:
+                # Stop currently active machine
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description="Checking for active machines...", total=None)
+                    active_machines = machine_api.get_active_machines()
+
+                if not active_machines:
+                    print_info("No active machines to stop")
+                    return
+
+                instance = active_machines[0]
+                machine_id = instance.machine_id
+                display_name = instance.machine_name
+
+            # Stop machine
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,
+            ) as progress:
+                progress.add_task(description=f"Stopping {display_name}...", total=None)
+                machine_api.stop_machine(machine_id)
+
+            print_success(f"Machine '{display_name}' stopped successfully")
+
+    except HTBAuthenticationError:
+        print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to stop machine: {str(e)}")
+        raise typer.Exit(1)
+
+
+@app.command()
+def reset(
+    machine_name: str | None = typer.Argument(None, help="Machine name to reset (optional, resets active machine if not specified)"),
+    update_hosts: bool = typer.Option(True, "--update-hosts/--no-update-hosts", help="Update hosts file if IP changes"),
+    max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for new IP"),
+    retry_delay: float = typer.Option(10.0, "--retry-delay", help="Delay between retries in seconds"),
+    _post_reset_ip: str | None = typer.Option(None, "--_post_reset_ip", hidden=True, help="Internal: IP from pre-elevation"),
+    _post_reset_name: str | None = typer.Option(None, "--_post_reset_name", hidden=True, help="Internal: machine name from pre-elevation"),
+) -> None:
+    """Reset a machine instance and update hosts file if IP changes."""
+    import time
+
+    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+
+    # Handle post-reset elevation mode (when called with sudo after getting new IP)
+    if _post_reset_ip and _post_reset_name:
+        if not has_root_permissions():
+            print_error("Internal error: post-reset mode requires root")
+            raise typer.Exit(1)
+
+        try:
+            hosts_mgr = HostsManager()
+            hosts_mgr.add_entry(_post_reset_ip, _post_reset_name)
+            print_success(f"Updated hosts file: {_post_reset_ip} {_post_reset_name.lower()}.htb")
+        except Exception as e:
+            print_error(f"Failed to update hosts file: {str(e)}")
+            raise typer.Exit(1)
+        return
+
+    try:
+        with HTBClient() as client:
+            machine_api = MachineAPI(client)
+
+            if machine_name:
+                # Reset specific machine by name
+                machine = machine_api.search_machine(machine_name)
+
+                if not machine:
+                    print_error(f"Machine '{machine_name}' not found")
+                    raise typer.Exit(1)
+
+                machine_id = machine.id
+                display_name = machine.name
+            else:
+                # Reset currently active machine
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description="Checking for active machines...", total=None)
+                    active_machines = machine_api.get_active_machines()
+
+                if not active_machines:
+                    print_info("No active machines to reset")
+                    return
+
+                instance = active_machines[0]
+                machine_id = instance.machine_id
+                display_name = instance.machine_name
+
+            # Get current IP before reset (for comparison)
+            old_ip = None
+            active_machines = machine_api.get_active_machines()
+            for inst in active_machines:
+                if inst.machine_id == machine_id:
+                    old_ip = inst.ip
+                    break
+
+            # Reset machine
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,
+            ) as progress:
+                progress.add_task(description=f"Resetting {display_name}...", total=None)
+                machine_api.reset_machine(machine_id)
+
+            print_success(f"Machine '{display_name}' reset successfully")
+
+            # Wait for new IP address (or confirm machine is back up)
+            new_ip = None
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,
+            ) as progress:
+                task = progress.add_task(description="Waiting for machine to come back up...", total=None)
+
+                for attempt in range(max_retries):
+                    active_machines = machine_api.get_active_machines()
+
+                    for inst in active_machines:
+                        if inst.machine_id == machine_id and inst.ip:
+                            new_ip = inst.ip
+                            break
+
+                    # If we found an IP (even if same), break
+                    if new_ip:
+                        break
+
+                    # Wait before next retry
+                    if attempt < max_retries - 1:
+                        time.sleep(retry_delay)
+
+            if new_ip:
+                print_info(f"New IP address: {new_ip}")
+
+                # Check if IP changed and update hosts if needed
+                if old_ip and new_ip != old_ip and update_hosts:
+                    print_info(f"IP address changed: {old_ip} -> {new_ip}")
+
+                    # Check if machine is in hosts file
+                    hosts_mgr = HostsManager()
+                    if hosts_mgr.has_entry(display_name):
+                        print_info("Updating hosts file...")
+
+                        # Update hosts file (this will need elevation if not root)
+                        if not has_root_permissions():
+                            print_info("Elevated privileges required. Re-launching with sudo...")
+                            # Pass the new IP to the elevated process
+                            import sys
+                            # Add special flags to indicate we're in post-reset update mode
+                            sys.argv.extend(["--_post_reset_ip", new_ip, "--_post_reset_name", display_name])
+                            elevate_privileges()
+                            return
+
+                        # We have root, update the hosts file
+                        hosts_mgr.add_entry(new_ip, display_name)
+                        print_success(f"Updated hosts file: {new_ip} {display_name.lower()}.htb")
+                    else:
+                        print_info(f"{display_name.lower()}.htb not in hosts file, skipping update")
+                        print_info(f"Run 'htb-admin machine hosts add {display_name.lower()}' to add it")
+                elif not old_ip or new_ip == old_ip:
+                    print_info("IP address unchanged")
+            else:
+                print_warning("Could not retrieve new IP address after reset")
+                print_info("The machine may still be resetting. Check with 'htb-admin machine list --active'")
+
+    except HTBAuthenticationError:
+        print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to reset machine: {str(e)}")
+        raise typer.Exit(1)
+
+
+@app.command()
+def info(
+    machine_name: str | None = typer.Argument(None, help="Machine name (optional, shows active machine if not specified)"),
+) -> None:
+    """Display detailed machine information."""
+    try:
+        with HTBClient() as client:
+            machine_api = MachineAPI(client)
+
+            if machine_name:
+                # Get info for specific machine
+                machine = machine_api.search_machine(machine_name)
+
+                if not machine:
+                    print_error(f"Machine '{machine_name}' not found")
+                    raise typer.Exit(1)
+
+                machine_id = machine.id
+            else:
+                # Get info for currently active machine
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description="Checking for active machines...", total=None)
+                    active_machines = machine_api.get_active_machines()
+
+                if not active_machines:
+                    print_info("No active machines. Specify a machine name to view info.")
+                    return
+
+                machine_id = active_machines[0].machine_id
+
+            # Get detailed info (including bloods)
+            machine = machine_api.get_machine_detailed(machine_id)
+
+            # Get recent activity
+            recent_activity = machine_api.get_machine_activity(machine_id)
+
+            # Import the detailed formatter
+            from htb_admin.utils.formatters import print_machine_detailed
+
+            print_machine_detailed(machine, recent_activity=recent_activity)
+
+    except HTBAuthenticationError:
+        print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to get machine info: {str(e)}")
+        raise typer.Exit(1)
+
+
+@app.command()
+def submit(
+    machine_name: str = typer.Argument(..., help="Machine name"),
+    flag: str = typer.Argument(..., help="Flag to submit"),
+    difficulty: int | None = typer.Option(None, "--difficulty", help="Rate difficulty (1-10)"),
+) -> None:
+    """Submit a flag for a machine."""
+    try:
+        with HTBClient() as client:
+            machine_api = MachineAPI(client)
+
+            # Search for machine
+            machine = machine_api.search_machine(machine_name)
+
+            if not machine:
+                print_error(f"Machine '{machine_name}' not found")
+                raise typer.Exit(1)
+
+            # Submit flag
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,
+            ) as progress:
+                progress.add_task(description="Submitting flag...", total=None)
+                success = machine_api.submit_flag(machine.id, flag, difficulty)
+
+            if success:
+                print_success("Flag accepted!")
+            else:
+                print_error("Incorrect flag")
+                raise typer.Exit(1)
+
+    except HTBAuthenticationError:
+        print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to submit flag: {str(e)}")
+        raise typer.Exit(1)
+
+
+# Hosts commands
+@hosts_app.command(name="add")
+def hosts_add(
+    machine_name: str = typer.Argument(..., help="Machine name"),
+    ip: str | None = typer.Option(None, "--ip", help="IP address (fetched from API if not provided)"),
+) -> None:
+    """Add machine to hosts file."""
+    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+
+    # If IP is not provided and we're not root yet, fetch it first (requires API access)
+    if ip is None and not has_root_permissions():
+        try:
+            with HTBClient() as client:
+                machine_api = MachineAPI(client)
+
+                # Get active instances
+                instances = machine_api.get_active_machines()
+
+                # Find instance
+                instance = None
+                for inst in instances:
+                    if inst.machine_name.lower() == machine_name.lower():
+                        instance = inst
+                        break
+
+                if not instance:
+                    print_error(f"No active instance found for '{machine_name}'")
+                    print_info(f"Start the machine first: htb-admin machine start {machine_name}")
+                    raise typer.Exit(1)
+
+                ip = instance.ip
+
+        except Exception as e:
+            print_error(f"Failed to fetch machine info: {str(e)}")
+            raise typer.Exit(1)
+
+    # Now check if we need elevated privileges for writing to hosts file
+    if not has_root_permissions():
+        print_info("Elevated privileges required. Re-launching with sudo...")
+        # Re-execute with the IP address passed as argument
+        import sys
+        sys.argv.extend(["--ip", ip])
+        elevate_privileges()
+        # elevate_privileges() will exit this process and run the elevated one
+        # We only reach here if elevation failed
+        return
+
+    # At this point we have root privileges and IP address
+    # If we still don't have IP, fetch it (this shouldn't happen normally)
+    if ip is None:
+        try:
+            with HTBClient() as client:
+                machine_api = MachineAPI(client)
+                instances = machine_api.get_active_machines()
+                instance = None
+                for inst in instances:
+                    if inst.machine_name.lower() == machine_name.lower():
+                        instance = inst
+                        break
+                if not instance:
+                    print_error(f"No active instance found for '{machine_name}'")
+                    raise typer.Exit(1)
+                ip = instance.ip
+        except Exception as e:
+            print_error(f"Failed to fetch machine info: {str(e)}")
+            raise typer.Exit(1)
+
+    try:
+        # Add to hosts
+        hosts_mgr = HostsManager()
+        hosts_mgr.add_entry(ip, machine_name)
+        print_success(f"Added to hosts file: {ip} {machine_name.lower()}.htb")
+
+    except PermissionError:
+        print_error("Permission denied. Run with sudo/administrator privileges")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to add hosts entry: {str(e)}")
+        raise typer.Exit(1)
+
+
+@hosts_app.command(name="remove")
+def hosts_remove(
+    machine_name: str = typer.Argument(..., help="Machine name"),
+) -> None:
+    """Remove machine from hosts file (including all vhosts)."""
+    # Check if we need elevated privileges
+    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+
+    if not has_root_permissions():
+        print_info("Elevated privileges required. Re-launching with sudo...")
+        elevate_privileges()
+        # elevate_privileges() will exit this process and run the elevated one
+        # We only reach here if elevation failed
+        return
+
+    try:
+        hosts_mgr = HostsManager()
+
+        if hosts_mgr.remove_all_for_machine(machine_name):
+            print_success(f"Removed from hosts file: {machine_name.lower()}.htb (including all vhosts)")
+        else:
+            print_info(f"No entry found for {machine_name.lower()}.htb")
+
+    except PermissionError:
+        print_error("Permission denied. Run with sudo/administrator privileges")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to remove hosts entry: {str(e)}")
+        raise typer.Exit(1)
+
+
+@hosts_app.command(name="list")
+def hosts_list() -> None:
+    """List all HTB hosts entries."""
+    try:
+        hosts_mgr = HostsManager()
+        entries = hosts_mgr.list_htb_entries()
+
+        if not entries:
+            print_info("No HTB entries found in hosts file")
+            return
+
+        from htb_admin.utils.formatters import print_hosts_table
+
+        print_hosts_table(entries)
+
+    except Exception as e:
+        print_error(f"Failed to list hosts entries: {str(e)}")
+        raise typer.Exit(1)
+
+
+# Vhost commands
+@vhost_app.command(name="add")
+def vhost_add(
+    machine_name: str = typer.Argument(..., help="Machine name"),
+    vhost: str = typer.Argument(..., help="Virtual host subdomain (e.g., 'dc' for dc.lame.htb) or full domain"),
+    ip: str | None = typer.Option(None, "--ip", help="IP address (fetched from API if not provided)"),
+) -> None:
+    """Add virtual host for a machine.
+
+    Examples:
+        htb-admin machine vhost add lame dc          # Adds dc.lame.htb
+        htb-admin machine vhost add lame admin       # Adds admin.lame.htb
+        htb-admin machine vhost add lame dc.lame.htb # Adds dc.lame.htb (full domain)
+    """
+    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+
+    # Construct full domain from vhost and machine name
+    # If vhost already contains the machine name or .htb, use it as-is
+    # Otherwise, construct subdomain.machinename.htb
+    machine_name_lower = machine_name.lower()
+
+    if ".htb" in vhost or f".{machine_name_lower}." in vhost:
+        # User provided full domain
+        full_domain = vhost.lower()
+    else:
+        # User provided subdomain, construct full domain
+        full_domain = f"{vhost.lower()}.{machine_name_lower}.htb"
+
+    # If IP is not provided and we're not root yet, fetch it first (requires API access)
+    if ip is None and not has_root_permissions():
+        try:
+            with HTBClient() as client:
+                machine_api = MachineAPI(client)
+
+                # Get active instances
+                instances = machine_api.get_active_machines()
+
+                # Find instance
+                instance = None
+                for inst in instances:
+                    if inst.machine_name.lower() == machine_name_lower:
+                        instance = inst
+                        break
+
+                if not instance:
+                    print_error(f"No active instance found for '{machine_name}'")
+                    raise typer.Exit(1)
+
+                ip = instance.ip
+
+        except Exception as e:
+            print_error(f"Failed to fetch machine info: {str(e)}")
+            raise typer.Exit(1)
+
+    # Now check if we need elevated privileges for writing to hosts file
+    if not has_root_permissions():
+        print_info("Elevated privileges required. Re-launching with sudo...")
+        # Re-execute with the IP address passed as argument
+        import sys
+        sys.argv.extend(["--ip", ip])
+        elevate_privileges()
+        # elevate_privileges() will exit this process and run the elevated one
+        # We only reach here if elevation failed
+        return
+
+    # At this point we have root privileges and IP address
+    # If we still don't have IP, fetch it (this shouldn't happen normally)
+    if ip is None:
+        try:
+            with HTBClient() as client:
+                machine_api = MachineAPI(client)
+                instances = machine_api.get_active_machines()
+                instance = None
+                for inst in instances:
+                    if inst.machine_name.lower() == machine_name_lower:
+                        instance = inst
+                        break
+                if not instance:
+                    print_error(f"No active instance found for '{machine_name}'")
+                    raise typer.Exit(1)
+                ip = instance.ip
+        except Exception as e:
+            print_error(f"Failed to fetch machine info: {str(e)}")
+            raise typer.Exit(1)
+
+    try:
+        # Add vhost
+        hosts_mgr = HostsManager()
+        hosts_mgr.add_entry(ip, full_domain)
+        print_success(f"Added vhost: {ip} {full_domain}")
+
+        # Save to config
+        from htb_admin.config import load_config, save_config
+
+        config = load_config()
+        if machine_name_lower not in config.vhosts:
+            config.vhosts[machine_name_lower] = []
+        if full_domain not in config.vhosts[machine_name_lower]:
+            config.vhosts[machine_name_lower].append(full_domain)
+        save_config(config)
+
+    except PermissionError:
+        print_error("Permission denied. Run with sudo/administrator privileges")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to add vhost: {str(e)}")
+        raise typer.Exit(1)
+
+
+@vhost_app.command(name="remove")
+def vhost_remove(
+    machine_name: str = typer.Argument(..., help="Machine name"),
+    vhost: str = typer.Argument(..., help="Virtual host subdomain (e.g., 'dc') or full domain"),
+) -> None:
+    """Remove virtual host for a machine.
+
+    Examples:
+        htb-admin machine vhost remove lame dc          # Removes dc.lame.htb
+        htb-admin machine vhost remove lame dc.lame.htb # Removes dc.lame.htb (full domain)
+    """
+    # Check if we need elevated privileges
+    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+
+    # Construct full domain from vhost and machine name
+    machine_name_lower = machine_name.lower()
+
+    if ".htb" in vhost or f".{machine_name_lower}." in vhost:
+        # User provided full domain
+        full_domain = vhost.lower()
+    else:
+        # User provided subdomain, construct full domain
+        full_domain = f"{vhost.lower()}.{machine_name_lower}.htb"
+
+    if not has_root_permissions():
+        print_info("Elevated privileges required. Re-launching with sudo...")
+        elevate_privileges()
+        # elevate_privileges() will exit this process and run the elevated one
+        # We only reach here if elevation failed
+        return
+
+    try:
+        hosts_mgr = HostsManager()
+
+        if hosts_mgr.remove_entry(full_domain):
+            print_success(f"Removed vhost: {full_domain}")
+
+            # Remove from config
+            from htb_admin.config import load_config, save_config
+
+            config = load_config()
+            if machine_name_lower in config.vhosts and full_domain in config.vhosts[machine_name_lower]:
+                config.vhosts[machine_name_lower].remove(full_domain)
+                if not config.vhosts[machine_name_lower]:
+                    del config.vhosts[machine_name_lower]
+                save_config(config)
+        else:
+            print_info(f"No entry found for {full_domain}")
+
+    except PermissionError:
+        print_error("Permission denied. Run with sudo/administrator privileges")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to remove vhost: {str(e)}")
+        raise typer.Exit(1)
+
+
+@vhost_app.command(name="list")
+def vhost_list(
+    machine_name: str | None = typer.Argument(None, help="Machine name (optional)"),
+) -> None:
+    """List virtual hosts."""
+    from htb_admin.config import load_config
+
+    config = load_config()
+
+    if machine_name:
+        # List vhosts for specific machine
+        if machine_name in config.vhosts:
+            console.print(f"\n[bold]Virtual hosts for {machine_name}:[/bold]\n")
+            for vhost in config.vhosts[machine_name]:
+                console.print(f"  • {vhost}")
+            console.print()
+        else:
+            print_info(f"No vhosts configured for {machine_name}")
+    else:
+        # List all vhosts
+        if config.vhosts:
+            console.print("\n[bold]All virtual hosts:[/bold]\n")
+            for machine, vhosts in config.vhosts.items():
+                console.print(f"[cyan]{machine}:[/cyan]")
+                for vhost in vhosts:
+                    console.print(f"  • {vhost}")
+                console.print()
+        else:
+            print_info("No vhosts configured")
