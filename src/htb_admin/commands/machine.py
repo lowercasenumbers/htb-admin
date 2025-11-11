@@ -11,6 +11,7 @@ from htb_admin.config import load_config
 from htb_admin.utils.formatters import (
     print_error,
     print_info,
+    print_machine_table,
     print_success,
     print_warning,
 )
@@ -170,6 +171,94 @@ def start(
         raise typer.Exit(1)
     except Exception as e:
         print_error(f"Failed to start machine: {str(e)}")
+        raise typer.Exit(1)
+
+
+@app.command(name="list")
+def list_machines(
+    active: bool = typer.Option(None, "--active/--no-active", help="Include active machines"),
+    retired: bool = typer.Option(False, "--retired", help="Include retired machines"),
+    limit: int = typer.Option(None, "--limit", "-n", help="Maximum number of machines to show (default: 20 for retired, all for active)"),
+    os: str = typer.Option(None, "--os", help="Filter by operating system (Linux, Windows)"),
+    difficulty: str = typer.Option(None, "--difficulty", "-d", help="Filter by difficulty (Easy, Medium, Hard, Insane)"),
+) -> None:
+    """List available machines."""
+    try:
+        with HTBClient() as client:
+            machine_api = MachineAPI(client)
+
+            # Determine which machines to fetch
+            # If user specifies --retired, default to only retired (active=False)
+            # If user specifies --active explicitly, use that value
+            # Otherwise default to active machines
+            if active is None:
+                if retired:
+                    # User only specified --retired, so show only retired
+                    active = False
+                else:
+                    # Default: show active machines
+                    active = True
+
+            # Set default limit for retired machines
+            if limit is None and retired and not active:
+                # Default to 20 most recent retired machines
+                limit = 20
+
+            # Fetch machines based on filters
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,
+            ) as progress:
+                description = "Fetching machines"
+                if retired and not active:
+                    if limit:
+                        description = f"Fetching {limit} most recent retired machines"
+                    else:
+                        description = "Fetching all retired machines"
+                elif active and not retired:
+                    description = "Fetching active machines"
+                elif active and retired:
+                    description = "Fetching all machines"
+
+                progress.add_task(description=description, total=None)
+                machines = machine_api.list_machines(active=active, retired=retired, limit=limit)
+
+            if not machines:
+                print_info("No machines found")
+                return
+
+            # Apply filters
+            if os:
+                machines = [m for m in machines if m.os and m.os.lower() == os.lower()]
+
+            if difficulty:
+                machines = [m for m in machines if m.difficulty and str(m.difficulty).lower() == difficulty.lower()]
+
+            if not machines:
+                print_info("No machines found matching filters")
+                return
+
+            # Print the table
+            print_machine_table(machines)
+
+            # Print summary
+            filter_parts = []
+            if os:
+                filter_parts.append(f"OS={os}")
+            if difficulty:
+                filter_parts.append(f"Difficulty={difficulty}")
+
+            if filter_parts:
+                print_info(f"Found {len(machines)} machine(s) ({', '.join(filter_parts)})")
+            else:
+                print_info(f"Found {len(machines)} machine(s)")
+
+    except HTBAuthenticationError:
+        print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Failed to list machines: {str(e)}")
         raise typer.Exit(1)
 
 

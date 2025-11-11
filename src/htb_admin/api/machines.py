@@ -17,6 +17,7 @@ class MachineAPI:
         self,
         active: bool = True,
         retired: bool = False,
+        limit: int | None = None,
     ) -> list[Machine]:
         """
         List machines.
@@ -24,6 +25,7 @@ class MachineAPI:
         Args:
             active: Include active machines
             retired: Include retired machines
+            limit: Maximum number of machines to return (None = all)
 
         Returns:
             List of machines
@@ -57,39 +59,15 @@ class MachineAPI:
             try:
                 # Try with pagination parameters if it's a paginated endpoint
                 if "paginated" in endpoint:
-                    # Try different pagination parameter patterns
-                    data = self.client.get(endpoint, params={"per_page": 100, "page": 1})
+                    # Fetch machines with pagination
+                    machines = self._fetch_paginated(endpoint, limit)
                 elif endpoint == "/search/fetch":
                     # Search endpoint might need a query parameter
                     data = self.client.get(endpoint, params={"query": ""})
+                    machines = self._parse_machine_response(data)
                 else:
                     data = self.client.get(endpoint)
-
-                # Handle different response formats
-                if isinstance(data, list):
-                    for item in data:
-                        machines.append(Machine(**item))
-                elif "data" in data:
-                    items = data["data"]
-                    if isinstance(items, list):
-                        for item in items:
-                            machines.append(Machine(**item))
-                    elif isinstance(items, dict):
-                        # Might be paginated response with data as object
-                        if "data" in items and isinstance(items["data"], list):
-                            for item in items["data"]:
-                                machines.append(Machine(**item))
-                elif "machines" in data:
-                    items = data["machines"]
-                    if isinstance(items, list):
-                        for item in items:
-                            machines.append(Machine(**item))
-                elif "info" in data:
-                    # Some endpoints return info key
-                    items = data["info"]
-                    if isinstance(items, list):
-                        for item in items:
-                            machines.append(Machine(**item))
+                    machines = self._parse_machine_response(data)
 
                 # If we got machines, return them
                 if machines:
@@ -102,6 +80,95 @@ class MachineAPI:
         # If no machines found and we have an error, raise it
         if not machines and last_error:
             raise last_error
+
+        # Mark machines as retired if we fetched from retired endpoints
+        # (HTB API doesn't always set the retired field correctly)
+        if retired and not active:
+            for machine in machines:
+                machine.retired = True
+
+        return machines
+
+    def _parse_machine_response(self, data: dict | list) -> list[Machine]:  # type: ignore
+        """
+        Parse machine data from API response.
+
+        Args:
+            data: API response data
+
+        Returns:
+            List of Machine objects
+        """
+        machines = []
+
+        # Handle different response formats
+        if isinstance(data, list):
+            for item in data:
+                machines.append(Machine(**item))
+        elif isinstance(data, dict):
+            if "data" in data:
+                items = data["data"]
+                if isinstance(items, list):
+                    for item in items:
+                        machines.append(Machine(**item))
+                elif isinstance(items, dict):
+                    # Might be paginated response with data as object
+                    if "data" in items and isinstance(items["data"], list):
+                        for item in items["data"]:
+                            machines.append(Machine(**item))
+            elif "machines" in data:
+                items = data["machines"]
+                if isinstance(items, list):
+                    for item in items:
+                        machines.append(Machine(**item))
+            elif "info" in data:
+                # Some endpoints return info key
+                items = data["info"]
+                if isinstance(items, list):
+                    for item in items:
+                        machines.append(Machine(**item))
+
+        return machines
+
+    def _fetch_paginated(self, endpoint: str, limit: int | None = None) -> list[Machine]:
+        """
+        Fetch machines from a paginated endpoint.
+
+        Args:
+            endpoint: API endpoint to fetch from
+            limit: Maximum number of machines to return (None = all)
+
+        Returns:
+            List of Machine objects
+        """
+        machines = []
+        page = 1
+        per_page = 100  # API max per page
+
+        while True:
+            # Fetch current page
+            data = self.client.get(endpoint, params={"per_page": per_page, "page": page})
+
+            # Parse machines from this page
+            page_machines = self._parse_machine_response(data)
+            machines.extend(page_machines)
+
+            # Check if we have enough machines
+            if limit is not None and len(machines) >= limit:
+                # Trim to exact limit
+                machines = machines[:limit]
+                break
+
+            # Check if there are more pages
+            if isinstance(data, dict) and "meta" in data:
+                meta = data["meta"]
+                if page >= meta.get("last_page", 1):
+                    # No more pages
+                    break
+                page += 1
+            else:
+                # No pagination metadata, assume single page
+                break
 
         return machines
 

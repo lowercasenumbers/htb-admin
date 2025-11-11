@@ -1,34 +1,36 @@
 # HTB Admin
 
-A Python-based command-line tool for HackTheBox administration and automation, designed for competitive users and penetration testers.
+A command-line tool for HackTheBox administration and automation, designed for competitive users and penetration testers.
 
-> **Note:** This tool is primarily developed and tested on Linux. Windows support is not tested and may have limited functionality, especially for features requiring elevated privileges (hosts file management).
+> **Note:** Primarily developed and tested on Linux. Windows support is limited, especially for features requiring elevated privileges (hosts file management).
 
 ## Features
 
-- **Machine Management**: Start, stop, reset machines with a single command
-- **Automatic Hosts Management**: Auto-update `/etc/hosts` with started machine IPs
-- **Virtual Host Support**: Easily add vhosts as you discover them
-- **Competitive Mode**: Wait-for-release starting for box releases with auto-detection
-- **User Information**: Display user profiles and stats
-- **Configuration**: Flexible YAML-based configuration
-- **Secure**: API tokens stored securely in system keyring
+- 🚀 **Machine Management** - List, start, stop, and reset machines
+- 📝 **Automatic Hosts File** - Auto-update `/etc/hosts` with machine IPs
+- 🌐 **Virtual Host Support** - Manage vhosts as you discover them
+- ⏱️ **Competitive Mode** - Wait-for-release with auto-detection and countdown
+- 📊 **User/Team Info** - View profiles, stats, and rankings
+- 🔧 **Flexible Configuration** - YAML-based configuration
+- 🔒 **Secure** - API tokens stored in system keyring
+
+---
 
 ## Installation
 
 ### Using uv (Recommended)
 
-[uv](https://github.com/astral-sh/uv) is a fast Python package installer and resolver. Install it first if you don't have it:
+[uv](https://github.com/astral-sh/uv) is a fast Python package installer:
 
 ```bash
 # Install uv
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Install htb-admin directly from GitLab
+# Install htb-admin
 uv tool install git+https://gitlab.com/lowercasenumbers/htb-admin.git
 ```
 
-### From Source (Development)
+### From Source
 
 ```bash
 git clone https://gitlab.com/lowercasenumbers/htb-admin.git
@@ -36,7 +38,9 @@ cd htb-admin
 uv pip install -e .
 ```
 
-## Quick Start
+---
+
+## Getting Started
 
 ### 1. Initialize
 
@@ -45,129 +49,289 @@ htb-admin init
 ```
 
 This will:
-- Prompt for your HTB API token (get it from https://app.hackthebox.com/profile/settings)
+- Prompt for your HTB API token ([get it here](https://app.hackthebox.com/profile/settings))
 - Test your connection
-- Set up default configuration
+- Create default configuration
 
-### 2. Start a Machine
+### 2. Start Hacking
 
 ```bash
 # Start a machine
 htb-admin machine start sau
 
-# Hosts file is automatically updated (if configured)
-# sau.htb will point to the machine's IP
-```
-
-### 3. Add Virtual Hosts
-
-```bash
-# As you discover vhosts during enumeration
-sudo htb-admin machine vhost add sau app.sau.htb
-sudo htb-admin machine vhost add sau admin.sau.htb
-```
-
-### 4. View Machine Info
-
-```bash
+# View info
 htb-admin machine info sau
+
+# Submit a flag
+htb-admin machine submit sau <flag> --difficulty 7
+
+# Stop when done
+htb-admin machine stop sau
 ```
 
-### 5. Submit Flags
+---
+
+## Command Reference
+
+### Machine Management
+
+#### `machine list`
+
+List available HTB machines with filtering options.
 
 ```bash
-htb-admin machine submit sau <your-flag> --difficulty 7
+# List active machines (default)
+htb-admin machine list
+
+# List retired machines (shows 20 most recent by default)
+htb-admin machine list --retired
+
+# List specific number of machines
+htb-admin machine list --retired --limit 50
+htb-admin machine list --retired -n 100
+
+# Filter by OS
+htb-admin machine list --os Linux
+htb-admin machine list --os Windows --retired
+
+# Filter by difficulty
+htb-admin machine list --difficulty Easy
+htb-admin machine list -d Hard
+
+# Combine filters
+htb-admin machine list --os Linux -d Medium
+htb-admin machine list --retired --os Windows -d Insane -n 10
+
+# List both active and retired
+htb-admin machine list --active --retired
 ```
 
-## Usage
+**Options:**
+- `--active/--no-active` - Include active machines (default: true)
+- `--retired` - Include retired machines
+- `--limit`, `-n` - Max machines to show (default: 20 for retired, all for active)
+- `--os` - Filter by OS (Linux, Windows)
+- `--difficulty`, `-d` - Filter by difficulty (Easy, Medium, Hard, Insane)
 
-### Machine Commands
+---
+
+#### `machine start`
+
+Start (spawn) a machine instance.
 
 ```bash
 # Start a machine
 htb-admin machine start <machine-name>
 
-# Get machine info
-htb-admin machine info <machine-name>
+# Start without updating hosts file
+htb-admin machine start <machine-name> --no-hosts
 
-# Stop/reset machine
-htb-admin machine stop <machine-name>
-htb-admin machine reset <machine-name>
-
-# Submit flag
-htb-admin machine submit <machine-name> <flag> [--difficulty 1-10]
+# Advanced options
+htb-admin machine start <machine-name> \
+  --max-retries 60 \
+  --retry-delay 15
 ```
 
-### Hosts Management
+**Options:**
+- `--no-hosts` - Don't update hosts file
+- `--max-retries` - Max retries to wait for IP (default: 50)
+- `--retry-delay` - Seconds between retries (default: 10)
+- `--wait-release` - Wait for machine release (see [Competitive Mode](#competitive-mode))
+- `--release-time` - Manual release time override
+- `--daemon` - Run in background
+
+**Note:** Command is named `start` but may be renamed to `spawn` in future versions.
+
+---
+
+#### `machine stop`
+
+Stop an active machine instance.
 
 ```bash
-# Add machine to hosts file (requires sudo)
+# Stop specific machine
+htb-admin machine stop <machine-name>
+
+# Stop currently active machine (auto-detect)
+htb-admin machine stop
+```
+
+---
+
+#### `machine reset`
+
+Reset a machine instance.
+
+```bash
+# Reset specific machine
+htb-admin machine reset <machine-name>
+
+# Reset currently active machine (auto-detect)
+htb-admin machine reset
+```
+
+---
+
+#### `machine info`
+
+Display detailed machine information.
+
+```bash
+# Show machine info
+htb-admin machine info <machine-name>
+
+# Show currently active machine info (auto-detect)
+htb-admin machine info
+```
+
+---
+
+#### `machine submit`
+
+Submit a flag for a machine.
+
+```bash
+# Submit flag
+htb-admin machine submit <machine-name> <flag>
+
+# Submit with difficulty rating (1-10)
+htb-admin machine submit <machine-name> <flag> --difficulty 7
+```
+
+**Options:**
+- `--difficulty` - Rate machine difficulty (1-10, optional)
+
+---
+
+### Hosts File Management
+
+Manage `/etc/hosts` entries for HTB machines. **Requires sudo/root privileges.**
+
+#### `machine hosts add`
+
+```bash
+# Add machine to hosts file
 sudo htb-admin machine hosts add <machine-name>
+```
 
-# Remove from hosts file
+#### `machine hosts remove`
+
+```bash
+# Remove machine from hosts file
 sudo htb-admin machine hosts remove <machine-name>
+```
 
-# List all HTB entries
+#### `machine hosts list`
+
+```bash
+# List all HTB entries in hosts file
 htb-admin machine hosts list
 ```
 
+---
+
 ### Virtual Host Management
 
+Manage virtual host entries for discovered subdomains. **Requires sudo/root privileges.**
+
+#### `machine vhost add`
+
 ```bash
-# Add vhost (requires sudo)
+# Add vhost for a machine
 sudo htb-admin machine vhost add <machine-name> <domain>
 
-# Remove vhost
-sudo htb-admin machine vhost remove <machine-name> <domain>
-
-# List vhosts
-htb-admin machine vhost list [machine-name]
+# Example
+sudo htb-admin machine vhost add sau app.sau.htb
+sudo htb-admin machine vhost add sau admin.sau.htb
 ```
 
-### Information
+#### `machine vhost remove`
 
 ```bash
-# View your user info
+# Remove vhost
+sudo htb-admin machine vhost remove <machine-name> <domain>
+```
+
+#### `machine vhost list`
+
+```bash
+# List all vhosts
+htb-admin machine vhost list
+
+# List vhosts for specific machine
+htb-admin machine vhost list <machine-name>
+```
+
+---
+
+### Information Commands
+
+#### `info user`
+
+Display user profile and statistics.
+
+```bash
+# View your own profile
 htb-admin info user
 
-# View another user's info
+# View another user's profile
 htb-admin info user <username>
+```
 
-# View machine info
+#### `info machine`
+
+Display detailed machine information.
+
+```bash
+# View machine details
 htb-admin info machine <machine-name-or-id>
+```
 
-# View team info
+#### `info team`
+
+Display team information.
+
+```bash
+# View team details
 htb-admin info team <team-name-or-id>
 ```
 
-### Configuration
+---
+
+### Configuration Commands
+
+#### `config show`
 
 ```bash
 # Show all configuration
 htb-admin config show
-
-# Get specific value
-htb-admin config get hosts.auto_update
-
-# Set configuration
-htb-admin config set hosts.auto_update true
 ```
 
-### Version
+#### `config get`
 
 ```bash
-# Show version information
-htb-admin --version
-htb-admin version
+# Get specific configuration value
+htb-admin config get hosts.auto_update
+htb-admin config get api.timeout
 ```
+
+#### `config set`
+
+```bash
+# Set configuration value
+htb-admin config set hosts.auto_update true
+htb-admin config set api.timeout 60
+```
+
+---
 
 ## Configuration
 
-Configuration is stored in:
+Configuration file location:
 - **Linux/Mac**: `~/.config/htb-admin/config.yaml`
 - **Windows**: `%APPDATA%\htb-admin\config.yaml`
 
-Example configuration:
+### Example Configuration
 
 ```yaml
 api:
@@ -175,121 +339,63 @@ api:
   timeout: 30
 
 hosts:
-  auto_update: true
-  backup_enabled: true
+  auto_update: true          # Auto-update hosts file when starting machines
+  backup_enabled: true       # Backup hosts file before modifications
 
 preferences:
-  output_format: table  # table, json, yaml
+  output_format: table       # table, json, yaml
   color_output: true
+
+project:
+  create_project_dir: true
+  project_dir_template: "~/htb/machines/{machine_name}"
+  project_subdirs:
+    - recon
+    - exploit
+    - loot
+    - screenshots
 ```
 
-## Competitive User Workflow
+---
 
-The tool is designed for competitive HTB users who want to automate their workflow:
+## Competitive Mode
 
-```bash
-# Wait for release and auto-start
-sudo htb-admin machine start --wait-release
+For competitive users who want to start machines exactly at release time.
 
-# This will:
-# 1. Auto-detect upcoming machine and release time from HTB API
-# 2. Show live countdown until release
-# 3. Start exactly at release time
-# 4. Update hosts file automatically
-```
-
-## Development
-
-### Setup Development Environment
+### Auto-Detection (Simplest)
 
 ```bash
-git clone https://gitlab.com/lowercasenumbers/htb-admin.git
-cd htb-admin
-
-# Install with dev dependencies
-uv pip install -e ".[dev]"
-
-# Run tests
-pytest
-
-# Format code
-black src/
-
-# Lint
-ruff check src/
-
-# Type check
-mypy src/
-```
-
-## Roadmap
-
-### Phase 1: Foundation
-- [x] Basic CLI structure
-- [x] API client
-- [x] Machine starting
-- [x] Hosts file management
-- [x] Vhost support
-- [x] Configuration management
-
-### Phase 2: Core Features (Current)
-- [x] Wait-for-release with auto-detection
-- [x] Live countdown timers
-- [ ] Improved error handling
-- [ ] Progress indicators
-
-## License
-
-MIT
-
-## Contributing
-
-Contributions are welcome! Please read the contributing guidelines first.
-
-## Security
-
-API tokens are stored securely using the system keyring. Never commit tokens or sensitive data to version control.
-
-## Acknowledgments
-
-Special thanks to [user0x1337](https://github.com/user0x1337) for creating [htb-operator](https://github.com/user0x1337/htb-operator), which provided inspiration and ideas that helped shape this project.
-
-## Disclaimer
-
-This tool is for authorized testing only. Always ensure you have permission before testing any system.
-
-## Wait-for-Release Feature
-
-### Quick Start - Competitive Users
-
-The simplest way to wait for and auto-start the next machine release:
-
-```bash
-# One command - auto-detects everything!
+# Auto-detects everything: machine name, release time, etc.
 sudo htb-admin machine start --wait-release
 ```
 
 This will:
-1. **Auto-detect** the upcoming machine (HTB only has one unreleased machine at a time)
-2. **Fetch release time** from the HTB API automatically
-3. Show a **live countdown** timer
-4. **Start exactly** when the machine is released
-5. **Update /etc/hosts** automatically with the machine's IP
+1. Auto-detect the upcoming machine release
+2. Fetch release time from HTB API
+3. Show live countdown timer
+4. Start machine exactly at release
+5. Auto-update hosts file
 
-### Alternative Usage Modes
+### Manual Machine Name
 
-If you know the machine name:
 ```bash
+# If you know the machine name
 sudo htb-admin machine start <machine-name> --wait-release
 ```
 
-With manual time override (if API doesn't have release time):
+### Manual Time Override
+
 ```bash
-sudo htb-admin machine start <machine-name> --wait-release --release-time "2025-11-09 18:00:00"
+# Override release time (if API doesn't have it)
+sudo htb-admin machine start <machine-name> \
+  --wait-release \
+  --release-time "2025-11-09 18:00:00"
 ```
 
-Background mode (no interactive countdown):
+### Background Mode
+
 ```bash
+# Run in background (no interactive countdown)
 sudo htb-admin machine start --wait-release --daemon
 ```
 
@@ -305,7 +411,7 @@ Machine 'Monitored' releases at: 2025-11-09 18:00:00 UTC
   Release Time: 2025-11-09 18:00:00 UTC
 Time Remaining: 2h 15m 30s
 
-[countdown continues until release time...]
+[countdown continues...]
 
 Release time reached! Starting Monitored...
 ✓ Machine started successfully!
@@ -313,5 +419,95 @@ IP: 10.10.11.247
 ✓ Added to hosts file: 10.10.11.247 monitored.htb
 ```
 
-Press `Ctrl+C` at any time to cancel the countdown.
+Press `Ctrl+C` to cancel the countdown at any time.
 
+---
+
+## Development
+
+### Setup
+
+```bash
+git clone https://gitlab.com/lowercasenumbers/htb-admin.git
+cd htb-admin
+
+# Install with dev dependencies
+uv pip install -e ".[dev]"
+```
+
+### Testing
+
+```bash
+# Run tests
+pytest
+
+# Run tests with coverage
+pytest --cov=htb_admin --cov-report=term-missing
+
+# Run specific test file
+pytest tests/test_machines_api.py -v
+```
+
+### Code Quality
+
+```bash
+# Format code
+black src/
+
+# Lint
+ruff check src/
+
+# Type check
+mypy src/
+```
+
+---
+
+## Roadmap
+
+### Completed ✓
+- [x] Machine management (list, start, stop, reset)
+- [x] Hosts file management
+- [x] Virtual host support
+- [x] Wait-for-release with auto-detection
+- [x] User/team information
+- [x] Configuration management
+- [x] Machine filtering (OS, difficulty)
+- [x] Pagination for large result sets
+
+### Planned
+- [ ] Custom hooks/automation
+- [ ] Notification system
+- [ ] Webhook integration
+- [ ] Additional output formats (JSON, YAML)
+
+---
+
+## License
+
+MIT
+
+---
+
+## Security
+
+- API tokens are stored securely using the system keyring
+- Never commit tokens or sensitive data to version control
+- This tool is for **authorized testing only**
+
+---
+
+## Acknowledgments
+
+Special thanks to [user0x1337](https://github.com/user0x1337) for creating [htb-operator](https://github.com/user0x1337/htb-operator), which provided inspiration for this project.
+
+---
+
+## Support
+
+- **Issues**: [GitLab Issues](https://gitlab.com/lowercasenumbers/htb-admin/issues)
+- **Documentation**: [README](https://gitlab.com/lowercasenumbers/htb-admin)
+
+---
+
+**Happy Hacking! 🚀**
