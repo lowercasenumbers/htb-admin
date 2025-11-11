@@ -59,9 +59,11 @@ class ReleaseScheduler:
         # Calculate time until release
         time_until_release = (release_time - now).total_seconds()
 
+        # Convert to local time for display
+        local_time = release_time.astimezone()
         console.print(
             f"\n[bold cyan]Machine '{machine_name}' releases at:[/bold cyan] "
-            f"[yellow]{release_time.strftime('%Y-%m-%d %H:%M:%S UTC')}[/yellow]"
+            f"[yellow]{local_time.strftime('%Y-%m-%d %H:%M:%S %Z')}[/yellow]"
         )
 
         if daemon:
@@ -123,8 +125,11 @@ class ReleaseScheduler:
         table.add_column(style="cyan", justify="right")
         table.add_column(style="white")
 
+        # Convert to local time for display
+        local_time = release_time.astimezone()
+
         table.add_row("Machine:", f"[bold yellow]{machine_name}[/bold yellow]")
-        table.add_row("Release Time:", f"[yellow]{release_time.strftime('%Y-%m-%d %H:%M:%S UTC')}[/yellow]")
+        table.add_row("Release Time:", f"[yellow]{local_time.strftime('%Y-%m-%d %H:%M:%S %Z')}[/yellow]")
 
         if remaining > 0:
             countdown = self._format_duration(remaining)
