@@ -48,9 +48,28 @@ def start(
     daemon: bool = typer.Option(False, "--daemon", help="Run in background"),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for IP"),
     retry_delay: float = typer.Option(10.0, "--retry-delay", help="Delay between retries in seconds"),
+    _post_start_ip: str | None = typer.Option(None, "--_post_start_ip", hidden=True, help="Internal: IP from pre-elevation"),
+    _post_start_name: str | None = typer.Option(None, "--_post_start_name", hidden=True, help="Internal: machine name from pre-elevation"),
 ) -> None:
     """Start a machine instance."""
+    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+
     config = load_config()
+
+    # Handle post-start elevation mode (when called with sudo after getting IP)
+    if _post_start_ip and _post_start_name:
+        if not has_root_permissions():
+            print_error("Internal error: post-start mode requires root")
+            raise typer.Exit(1)
+
+        try:
+            hosts_mgr = HostsManager()
+            hosts_mgr.add_entry(_post_start_ip, _post_start_name)
+            print_success(f"Added to hosts file: {_post_start_ip} {_post_start_name.lower()}.htb")
+        except Exception as e:
+            print_error(f"Failed to update hosts file: {str(e)}")
+            raise typer.Exit(1)
+        return
 
     # Get root permission status from context
     has_root = ctx.obj.get("has_root", False) if ctx.obj else False
@@ -148,9 +167,12 @@ def start(
             # Update hosts file
             if not no_hosts and config.hosts.auto_update:
                 if not has_root:
-                    print_warning("Not running with sudo/root permissions")
-                    print_info(f"To auto-update hosts file, run: sudo htb-admin machine start {machine_name}")
-                    print_info(f"Or manually add: sudo htb-admin machine hosts add {machine.name}")
+                    print_info("Elevated privileges required to update hosts file. Re-launching with sudo...")
+                    # Pass the IP and machine name to the elevated process
+                    import sys
+                    sys.argv.extend(["--_post_start_ip", instance.ip, "--_post_start_name", machine.name])
+                    elevate_privileges()
+                    return
                 else:
                     try:
                         hosts_mgr = HostsManager()
