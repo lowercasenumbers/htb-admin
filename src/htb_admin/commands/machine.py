@@ -520,8 +520,8 @@ def info(
 
 @app.command()
 def submit(
-    machine_name: str = typer.Argument(..., help="Machine name"),
     flag: str = typer.Argument(..., help="Flag to submit"),
+    machine_name: str | None = typer.Argument(None, help="Machine name (optional, auto-detects active machine if not specified)"),
     difficulty: int | None = typer.Option(None, "--difficulty", help="Rate difficulty (1-10)"),
 ) -> None:
     """Submit a flag for a machine."""
@@ -529,12 +529,33 @@ def submit(
         with HTBClient() as client:
             machine_api = MachineAPI(client)
 
-            # Search for machine
-            machine = machine_api.search_machine(machine_name)
+            if machine_name:
+                # Submit for specific machine by name
+                machine = machine_api.search_machine(machine_name)
 
-            if not machine:
-                print_error(f"Machine '{machine_name}' not found")
-                raise typer.Exit(1)
+                if not machine:
+                    print_error(f"Machine '{machine_name}' not found")
+                    raise typer.Exit(1)
+
+                machine_id = machine.id
+                display_name = machine.name
+            else:
+                # Submit for currently active machine
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description="Checking for active machines...", total=None)
+                    active_machines = machine_api.get_active_machines()
+
+                if not active_machines:
+                    print_info("No active machines. Specify a machine name to submit for.")
+                    return
+
+                instance = active_machines[0]
+                machine_id = instance.machine_id
+                display_name = instance.machine_name
 
             # Submit flag
             with Progress(
@@ -543,10 +564,10 @@ def submit(
                 console=console,
             ) as progress:
                 progress.add_task(description="Submitting flag...", total=None)
-                success = machine_api.submit_flag(machine.id, flag, difficulty)
+                success = machine_api.submit_flag(machine_id, flag, difficulty)
 
             if success:
-                print_success("Flag accepted!")
+                print_success(f"Flag accepted for '{display_name}'!")
             else:
                 print_error("Incorrect flag")
                 raise typer.Exit(1)

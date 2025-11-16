@@ -60,13 +60,13 @@ This will:
 htb-admin machine start sau
 
 # View info
-htb-admin machine info sau
+htb-admin machine info
 
-# Submit a flag
-htb-admin machine submit sau <flag> --difficulty 7
+# Submit a flag (auto-detects active machine)
+htb-admin machine submit <flag> --difficulty 7
 
 # Stop when done
-htb-admin machine stop sau
+htb-admin machine stop
 ```
 
 ---
@@ -191,15 +191,21 @@ htb-admin machine info
 Submit a flag for a machine.
 
 ```bash
-# Submit flag
-htb-admin machine submit <machine-name> <flag>
+# Submit flag for currently active machine (auto-detect)
+htb-admin machine submit <flag>
+
+# Submit flag for specific machine
+htb-admin machine submit <flag> <machine-name>
 
 # Submit with difficulty rating (1-10)
-htb-admin machine submit <machine-name> <flag> --difficulty 7
+htb-admin machine submit <flag> --difficulty 7
+htb-admin machine submit <flag> <machine-name> --difficulty 7
 ```
 
 **Options:**
 - `--difficulty` - Rate machine difficulty (1-10, optional)
+
+**Note:** Machine name is optional. If not specified, the command will auto-detect and submit for your currently active machine.
 
 ---
 
