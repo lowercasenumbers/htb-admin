@@ -152,14 +152,40 @@ def start(
                     # User cancelled
                     raise typer.Exit(0)
 
-            # Start machine
-            with Progress(
-                SpinnerColumn(),
-                TextColumn("[progress.description]{task.description}"),
-                console=console,
-            ) as progress:
-                progress.add_task(description=f"Starting {machine.name}...", total=None)
-                instance = machine_api.spawn_machine(machine.id, max_retries=max_retries, retry_delay=retry_delay)
+            # Start machine (with retry logic if we just waited for release)
+            spawn_retry_attempts = 3 if wait_release else 1
+            spawn_retry_delay = 2.0
+            last_spawn_error = None
+
+            for spawn_attempt in range(spawn_retry_attempts):
+                try:
+                    with Progress(
+                        SpinnerColumn(),
+                        TextColumn("[progress.description]{task.description}"),
+                        console=console,
+                    ) as progress:
+                        attempt_msg = f"Starting {machine.name}..."
+                        if spawn_attempt > 0:
+                            attempt_msg = f"Retrying spawn for {machine.name} (attempt {spawn_attempt + 1}/{spawn_retry_attempts})..."
+                        progress.add_task(description=attempt_msg, total=None)
+                        instance = machine_api.spawn_machine(machine.id, max_retries=max_retries, retry_delay=retry_delay)
+                    # Success! Break out of retry loop
+                    last_spawn_error = None
+                    break
+                except Exception as e:
+                    last_spawn_error = e
+                    if spawn_attempt < spawn_retry_attempts - 1:
+                        # Still have retries left, wait a bit
+                        import time
+                        print_info(f"Spawn attempt failed (machine may not be available yet), retrying in {spawn_retry_delay}s...")
+                        time.sleep(spawn_retry_delay)
+                    else:
+                        # Out of retries
+                        raise
+
+            # If we had an error on the last attempt, raise it
+            if last_spawn_error:
+                raise last_spawn_error
 
             print_success("Machine started successfully!")
             console.print(f"IP: [yellow]{instance.ip}[/yellow]")
