@@ -1,6 +1,7 @@
 """Output formatting utilities."""
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -13,6 +14,68 @@ from rich.text import Text
 from htb_admin.config import load_config
 
 console = Console()
+
+
+def html_to_plain_text(html: str) -> str:
+    """
+    Convert HTML to plain text for terminal display.
+
+    Args:
+        html: HTML string
+
+    Returns:
+        Plain text with basic formatting preserved
+    """
+    if not html:
+        return ""
+
+    text = html
+
+    # Replace common block elements with newlines
+    text = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'</p>', '\n\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'</div>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'</h[1-6]>', '\n\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'</li>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'</tr>', '\n', text, flags=re.IGNORECASE)
+
+    # Convert list items to bullet points
+    text = re.sub(r'<li[^>]*>', '  • ', text, flags=re.IGNORECASE)
+
+    # Convert headers to emphasized text
+    text = re.sub(r'<h[1-6][^>]*>', '\n', text, flags=re.IGNORECASE)
+
+    # Handle bold/strong
+    text = re.sub(r'<(b|strong)[^>]*>(.*?)</\1>', r'\2', text, flags=re.IGNORECASE | re.DOTALL)
+
+    # Handle emphasis/italic
+    text = re.sub(r'<(i|em)[^>]*>(.*?)</\1>', r'\2', text, flags=re.IGNORECASE | re.DOTALL)
+
+    # Remove all remaining HTML tags
+    text = re.sub(r'<[^>]+>', '', text)
+
+    # Decode common HTML entities
+    text = text.replace('&nbsp;', ' ')
+    text = text.replace('&amp;', '&')
+    text = text.replace('&lt;', '<')
+    text = text.replace('&gt;', '>')
+    text = text.replace('&quot;', '"')
+    text = text.replace('&#39;', "'")
+    text = text.replace('&rsquo;', "'")
+    text = text.replace('&lsquo;', "'")
+    text = text.replace('&rdquo;', '"')
+    text = text.replace('&ldquo;', '"')
+    text = text.replace('&mdash;', '—')
+    text = text.replace('&ndash;', '–')
+
+    # Clean up whitespace
+    text = re.sub(r'\r\n', '\n', text)
+    text = re.sub(r'\r', '\n', text)
+    text = re.sub(r'[ \t]+', ' ', text)  # Collapse horizontal whitespace
+    text = re.sub(r'\n{3,}', '\n\n', text)  # Max 2 consecutive newlines
+    text = text.strip()
+
+    return text
 
 
 def get_difficulty_color(difficulty: str | int | None) -> str:
@@ -735,5 +798,325 @@ def print_team_info(team: Any) -> None:
             )
 
         console.print(Panel(members_table, title="[bold]Team Members[/bold]", border_style="cyan"))
+
+    console.print()
+
+
+def get_prolab_difficulty_color(difficulty: str | None) -> str:
+    """
+    Get color for prolab difficulty/skill level.
+
+    Args:
+        difficulty: Skill level string
+
+    Returns:
+        Color name
+    """
+    if difficulty is None:
+        return "white"
+
+    difficulty_lower = difficulty.lower()
+    if difficulty_lower in ("beginner", "easy"):
+        return "green"
+    elif difficulty_lower in ("intermediate", "medium"):
+        return "yellow"
+    elif difficulty_lower in ("advanced", "hard"):
+        return "red"
+    elif difficulty_lower in ("expert", "guru", "insane"):
+        return "magenta"
+    else:
+        return "white"
+
+
+def print_prolab_table(prolabs: list[Any]) -> None:
+    """
+    Print prolabs in a formatted table.
+
+    Args:
+        prolabs: List of ProLab objects
+    """
+    table = Table(title="ProLabs")
+
+    table.add_column("ID", style="cyan", no_wrap=True)
+    table.add_column("Name", style="bold")
+    table.add_column("Skill Level", no_wrap=True)
+    table.add_column("Machines", justify="right")
+    table.add_column("Flags", justify="right")
+    table.add_column("Progress", justify="right")
+    table.add_column("Status", style="green")
+
+    for prolab in prolabs:
+        difficulty_color = get_prolab_difficulty_color(prolab.skill_level)
+        difficulty_text = Text(prolab.skill_level or "Unknown", style=difficulty_color)
+
+        status = "Active" if prolab.is_active else "Retired"
+        status_color = "green" if prolab.is_active else "dim"
+
+        # Format progress
+        progress_pct = prolab.ownership if prolab.ownership else 0
+        if progress_pct > 0:
+            progress_str = f"{progress_pct:.1f}%"
+        else:
+            progress_str = "-"
+
+        table.add_row(
+            str(prolab.id),
+            prolab.name,
+            difficulty_text,
+            str(prolab.machines_count),
+            str(prolab.flags_count),
+            progress_str,
+            Text(status, style=status_color),
+        )
+
+    console.print(table)
+
+
+def print_prolab_info(prolab: Any, debug: bool = False) -> None:
+    """
+    Print detailed prolab information.
+
+    Args:
+        prolab: ProLab object
+        debug: Show debug information
+    """
+    from rich.panel import Panel
+    from rich.progress_bar import ProgressBar
+    from rich.table import Table
+
+    difficulty_color = get_prolab_difficulty_color(prolab.skill_level)
+
+    # Main header
+    console.print(f"\n[bold cyan]═══ {prolab.name} ═══[/bold cyan]\n")
+
+    # Basic Information Panel
+    basic_info = Table.grid(padding=(0, 2))
+    basic_info.add_column(style="cyan", justify="right")
+    basic_info.add_column()
+
+    basic_info.add_row("ID:", str(prolab.id))
+    basic_info.add_row("Name:", f"[bold]{prolab.name}[/bold]")
+
+    if prolab.identifier:
+        basic_info.add_row("Identifier:", prolab.identifier)
+
+    basic_info.add_row(
+        "Skill Level:", Text(prolab.skill_level or "Unknown", style=difficulty_color)
+    )
+
+    if prolab.designated_category:
+        basic_info.add_row("Category:", prolab.designated_category)
+
+    basic_info.add_row(
+        "Status:", "[green]Active[/green]" if prolab.is_active else "[dim]Retired[/dim]"
+    )
+
+    if prolab.mini:
+        basic_info.add_row("Type:", "[yellow]Mini ProLab[/yellow]")
+
+    if prolab.version:
+        basic_info.add_row("Version:", prolab.version)
+
+    if prolab.active_users:
+        basic_info.add_row("Active Users:", str(prolab.active_users))
+
+    console.print(Panel(basic_info, title="[bold]Basic Information[/bold]", border_style="cyan"))
+
+    # Description Panel
+    if prolab.description:
+        description_text = html_to_plain_text(prolab.description)
+        console.print(
+            Panel(description_text, title="[bold]Description[/bold]", border_style="cyan")
+        )
+
+    # Statistics Panel
+    stats_info = Table.grid(padding=(0, 2))
+    stats_info.add_column(style="cyan", justify="right")
+    stats_info.add_column()
+
+    stats_info.add_row("Machines:", f"[blue]{prolab.machines_count}[/blue]")
+    stats_info.add_row("Flags:", f"[yellow]{prolab.flags_count}[/yellow]")
+
+    if prolab.lab_servers_count:
+        stats_info.add_row("Lab Servers:", str(prolab.lab_servers_count))
+
+    console.print(Panel(stats_info, title="[bold]Statistics[/bold]", border_style="cyan"))
+
+    # Progress Panel
+    if prolab.progress or prolab.ownership > 0:
+        progress_info = Table.grid(padding=(0, 2))
+        progress_info.add_column(style="cyan", justify="right")
+        progress_info.add_column()
+
+        ownership = prolab.ownership
+        if prolab.progress:
+            ownership = prolab.progress.ownership
+
+        # Progress bar
+        progress_pct = ownership / 100.0 if ownership <= 100 else ownership / 100.0
+        progress_bar = ProgressBar(total=100, completed=ownership, width=40)
+
+        progress_info.add_row("Completion:", progress_bar)
+        progress_info.add_row("", f"{ownership:.1f}%")
+
+        if prolab.flags_owned > 0 or prolab.total_flags > 0:
+            progress_info.add_row(
+                "Flags Owned:", f"[green]{prolab.flags_owned}[/green] / {prolab.total_flags}"
+            )
+
+        # Certificate eligibility
+        if prolab.user_eligible_for_certificate:
+            progress_info.add_row("Certificate:", "[green]Eligible[/green]")
+        elif prolab.progress and prolab.progress.ownership_required_for_certification:
+            required = prolab.progress.ownership_required_for_certification
+            progress_info.add_row("Cert Requires:", f"{required}% completion")
+
+        console.print(
+            Panel(progress_info, title="[bold]Your Progress[/bold]", border_style="green")
+        )
+
+    # Milestones Panel
+    if prolab.progress and prolab.progress.milestones:
+        milestone_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        milestone_table.add_column("Progress", style="cyan", justify="right")
+        milestone_table.add_column("Milestone", style="bold")
+        milestone_table.add_column("Status", justify="center")
+
+        for milestone in prolab.progress.milestones:
+            status = "[green]Reached[/green]" if milestone.is_milestone_reached else "[dim]Locked[/dim]"
+            milestone_table.add_row(
+                f"{milestone.percent:.0f}%",
+                milestone.text or milestone.description or "-",
+                status,
+            )
+
+        console.print(
+            Panel(milestone_table, title="[bold]Milestones[/bold]", border_style="cyan")
+        )
+
+    # Links Panel
+    links_info = []
+    if prolab.discord_url:
+        links_info.append(f"Discord: {prolab.discord_url}")
+    if prolab.forum:
+        links_info.append(f"Forum: {prolab.forum}")
+    if prolab.writeup_link:
+        links_info.append(f"Writeup: {prolab.writeup_link}")
+
+    if links_info:
+        console.print(
+            Panel("\n".join(links_info), title="[bold]Links[/bold]", border_style="cyan")
+        )
+
+    # Entry Points Panel
+    if prolab.entry_points:
+        if isinstance(prolab.entry_points, list):
+            entry_points_str = "\n".join(prolab.entry_points)
+        else:
+            entry_points_str = prolab.entry_points
+        console.print(
+            Panel(entry_points_str, title="[bold]Entry Points[/bold]", border_style="yellow")
+        )
+
+    console.print()
+
+
+def print_prolab_progress(prolab: Any, progress: Any, flags: list[Any], debug: bool = False) -> None:
+    """
+    Print detailed prolab progress with flag breakdown.
+
+    Args:
+        prolab: ProLab object
+        progress: ProLabProgress object
+        flags: List of ProLabFlag objects
+        debug: Show debug information
+    """
+    from rich.panel import Panel
+    from rich.progress_bar import ProgressBar
+    from rich.table import Table
+
+    # Main header
+    console.print(f"\n[bold cyan]═══ {prolab.name} - Progress ═══[/bold cyan]\n")
+
+    # Overall Progress Panel
+    progress_info = Table.grid(padding=(0, 2))
+    progress_info.add_column(style="cyan", justify="right")
+    progress_info.add_column()
+
+    ownership = progress.ownership if progress else 0
+
+    # Progress bar
+    progress_bar = ProgressBar(total=100, completed=ownership, width=40)
+    progress_info.add_row("Completion:", progress_bar)
+    progress_info.add_row("", f"{ownership:.1f}%")
+
+    # Flag counts
+    owned_flags = sum(1 for f in flags if f.owned)
+    total_flags = len(flags)
+    progress_info.add_row("Flags:", f"[green]{owned_flags}[/green] / {total_flags}")
+
+    # Points
+    owned_points = sum(f.points for f in flags if f.owned)
+    total_points = sum(f.points for f in flags)
+    progress_info.add_row("Points:", f"[yellow]{owned_points}[/yellow] / {total_points}")
+
+    # Certificate eligibility
+    if progress and progress.ownership_required_for_certification:
+        required = progress.ownership_required_for_certification
+        if ownership >= required:
+            progress_info.add_row("Certificate:", "[green]Eligible[/green]")
+        else:
+            remaining = required - ownership
+            progress_info.add_row("Certificate:", f"[yellow]{remaining:.1f}% more needed[/yellow]")
+
+    console.print(Panel(progress_info, title="[bold]Overall Progress[/bold]", border_style="green"))
+
+    # Milestones Panel
+    if progress and progress.milestones:
+        milestone_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        milestone_table.add_column("Progress", style="cyan", justify="right")
+        milestone_table.add_column("Milestone", style="bold")
+        milestone_table.add_column("Rarity", style="magenta")
+        milestone_table.add_column("Status", justify="center")
+
+        for milestone in progress.milestones:
+            status = "[green]Reached[/green]" if milestone.is_milestone_reached else "[dim]Locked[/dim]"
+            rarity = milestone.rarity or "-"
+            milestone_table.add_row(
+                f"{milestone.percent:.0f}%",
+                milestone.text or milestone.description or "-",
+                rarity,
+                status,
+            )
+
+        console.print(Panel(milestone_table, title="[bold]Milestones[/bold]", border_style="cyan"))
+
+    # Flags Table
+    if flags:
+        flags_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        flags_table.add_column("ID", style="dim", justify="right")
+        flags_table.add_column("Flag", style="bold")
+        flags_table.add_column("Points", justify="right", style="yellow")
+        flags_table.add_column("Status", justify="center")
+
+        # Sort flags: owned first, then by ID
+        sorted_flags = sorted(flags, key=lambda f: (not f.owned, f.id))
+
+        for flag in sorted_flags:
+            if flag.owned:
+                status = "[green]Owned[/green]"
+                name_style = "green"
+            else:
+                status = "[dim]Not Owned[/dim]"
+                name_style = "white"
+
+            flags_table.add_row(
+                str(flag.id),
+                Text(flag.title, style=name_style),
+                str(flag.points),
+                status,
+            )
+
+        console.print(Panel(flags_table, title="[bold]Flags[/bold]", border_style="cyan"))
 
     console.print()
