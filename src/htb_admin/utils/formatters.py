@@ -480,49 +480,58 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
 
         console.print(Panel(progress_info, title="[bold]Your Progress[/bold]", border_style="green"))
 
-    # Recent Activity (last 10 submissions)
+    # Recent Activity (last 20 submissions in order)
     if recent_activity and len(recent_activity) > 0:
         activity_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
-        activity_table.add_column("User", style="red bold")
-        activity_table.add_column("Type", style="yellow")
+        activity_table.add_column("User")
+        activity_table.add_column("Flag")
         activity_table.add_column("Time", style="magenta")
 
-        # Get last 10 entries, separate by type
-        user_submissions = []
-        root_submissions = []
-
-        for activity in recent_activity:
+        # Show last 20 entries in order (API returns most recent first)
+        for activity in recent_activity[:20]:
             activity_type = activity.get("type", "").lower()
+            blood_type = activity.get("blood_type", "").lower() if activity.get("blood_type") else ""
             username = activity.get("user_name", activity.get("name", "Unknown"))
             date_diff = activity.get("date_diff", "")
+            is_blood = activity_type == "blood"
 
-            if "user" in activity_type:
-                user_submissions.append((username, date_diff))
-            elif "root" in activity_type or "system" in activity_type:
-                root_submissions.append((username, date_diff))
+            # Determine flag type and username style - for bloods, use blood_type field
+            is_root = activity_type in ("root", "system") or blood_type == "root"
+            if is_blood:
+                if blood_type == "user":
+                    flag_display = "[red]🩸[/red] [yellow]User[/yellow]"
+                    username_display = f"[yellow]{username}[/yellow]"
+                elif blood_type == "root":
+                    flag_display = "[red bold]🩸 Root[/red bold]"
+                    username_display = f"[red bold]{username}[/red bold]"
+                else:
+                    flag_display = "[red]🩸 Blood[/red]"
+                    username_display = f"[red]{username}[/red]"
+            elif activity_type == "user":
+                flag_display = "[yellow]User[/yellow]"
+                username_display = f"[yellow]{username}[/yellow]"
+            elif is_root:
+                flag_display = "[red bold]Root[/red bold]"
+                username_display = f"[red bold]{username}[/red bold]"
+            else:
+                flag_display = activity_type
+                username_display = username
 
-        # Add last 10 user flag submissions
-        user_count = 0
-        for username, date_diff in user_submissions[:10]:
+            # Style time to match flag color
+            if is_root:
+                time_display = f"[red bold]{date_diff}[/red bold]"
+            elif activity_type == "user" or blood_type == "user":
+                time_display = f"[yellow]{date_diff}[/yellow]"
+            else:
+                time_display = date_diff
+
             activity_table.add_row(
-                f"[red bold]{username}[/red bold]",
-                "[yellow]User Flag[/yellow]",
-                date_diff
+                username_display,
+                flag_display,
+                time_display
             )
-            user_count += 1
 
-        # Add last 10 root flag submissions
-        root_count = 0
-        for username, date_diff in root_submissions[:10]:
-            activity_table.add_row(
-                f"[red bold]{username}[/red bold]",
-                "[red]Root Flag[/red]",
-                date_diff
-            )
-            root_count += 1
-
-        if user_count > 0 or root_count > 0:
-            console.print(Panel(activity_table, title="[bold]Recent Submissions (Last 10)[/bold]", border_style="cyan"))
+        console.print(Panel(activity_table, title="[bold]Recent Activity[/bold]", border_style="cyan"))
 
     console.print()
 
