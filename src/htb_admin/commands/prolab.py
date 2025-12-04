@@ -132,11 +132,11 @@ def info(
 
 
 @app.command()
-def progress(
+def status(
     prolab_name_or_id: str = typer.Argument(..., help="ProLab name or ID"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
 ) -> None:
-    """Display your progress in a prolab."""
+    """Display your status and progress in a prolab."""
     try:
         with HTBClient() as client:
             prolab_api = ProLabAPI(client)

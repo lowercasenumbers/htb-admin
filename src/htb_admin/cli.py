@@ -6,7 +6,7 @@ from rich.console import Console
 from htb_admin import __version__
 
 # Import command modules
-from htb_admin.commands import config_cmd, info, machine, prolab
+from htb_admin.commands import config_cmd, machine, prolab, team, user
 
 console = Console()
 
@@ -22,7 +22,8 @@ app = typer.Typer(
 # Add subcommands
 app.add_typer(machine.app, name="machine", help="Machine management commands")
 app.add_typer(prolab.app, name="prolab", help="ProLab management commands")
-app.add_typer(info.app, name="info", help="Information gathering commands")
+app.add_typer(user.app, name="user", help="User information commands")
+app.add_typer(team.app, name="team", help="Team information commands")
 app.add_typer(config_cmd.app, name="config", help="Configuration management")
 
 
