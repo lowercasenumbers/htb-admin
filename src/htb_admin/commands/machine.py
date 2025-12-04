@@ -712,13 +712,27 @@ def hosts_add(
 @hosts_app.command(name="remove")
 def hosts_remove(
     machine_name: str = typer.Argument(..., help="Machine name"),
+    config_cleaned: bool = typer.Option(False, "--config-cleaned", hidden=True),
 ) -> None:
     """Remove machine from hosts file (including all vhosts)."""
-    # Check if we need elevated privileges
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
 
+    machine_name_lower = machine_name.lower()
+
+    # Clean up vhosts from config first (before elevation, uses user's home dir)
     if not has_root_permissions():
+        from htb_admin.config import load_config, save_config
+        config = load_config()
+        if machine_name_lower in config.vhosts:
+            del config.vhosts[machine_name_lower]
+            save_config(config)
+            config_cleaned = True
+
+        # Pass config_cleaned flag to elevated process
         print_info("Elevated privileges required. Re-launching with sudo...")
+        if config_cleaned:
+            import sys
+            sys.argv.extend(["--config-cleaned"])
         elevate_privileges()
         # elevate_privileges() will exit this process and run the elevated one
         # We only reach here if elevation failed
@@ -726,11 +740,14 @@ def hosts_remove(
 
     try:
         hosts_mgr = HostsManager()
+        hosts_removed = hosts_mgr.remove_all_for_machine(machine_name)
 
-        if hosts_mgr.remove_all_for_machine(machine_name):
-            print_success(f"Removed from hosts file: {machine_name.lower()}.htb (including all vhosts)")
+        if hosts_removed:
+            print_success(f"Removed from hosts file: {machine_name_lower}.htb (including all vhosts)")
+        elif config_cleaned:
+            print_success(f"Cleaned up vhost config for {machine_name_lower}")
         else:
-            print_info(f"No entry found for {machine_name.lower()}.htb")
+            print_info(f"No entry found for {machine_name_lower}.htb")
 
     except PermissionError:
         print_error("Permission denied. Run with sudo/administrator privileges")
@@ -873,6 +890,7 @@ def vhost_add(
 def vhost_remove(
     machine_name: str = typer.Argument(..., help="Machine name"),
     vhost: str = typer.Argument(..., help="Virtual host subdomain (e.g., 'dc') or full domain"),
+    config_cleaned: bool = typer.Option(False, "--config-cleaned", hidden=True),
 ) -> None:
     """Remove virtual host for a machine.
 
@@ -880,7 +898,6 @@ def vhost_remove(
         htb-admin machine vhost remove lame dc          # Removes dc.lame.htb
         htb-admin machine vhost remove lame dc.lame.htb # Removes dc.lame.htb (full domain)
     """
-    # Check if we need elevated privileges
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
 
     # Construct full domain from vhost and machine name
@@ -893,8 +910,23 @@ def vhost_remove(
         # User provided subdomain, construct full domain
         full_domain = f"{vhost.lower()}.{machine_name_lower}.htb"
 
+
+    # Clean up config first (before elevation, uses user's home dir)
     if not has_root_permissions():
+        from htb_admin.config import load_config, save_config
+        config = load_config()
+        if machine_name_lower in config.vhosts and full_domain in config.vhosts[machine_name_lower]:
+            config.vhosts[machine_name_lower].remove(full_domain)
+            if not config.vhosts[machine_name_lower]:
+                del config.vhosts[machine_name_lower]
+            save_config(config)
+            config_cleaned = True
+
+        # Pass config_cleaned flag to elevated process
         print_info("Elevated privileges required. Re-launching with sudo...")
+        if config_cleaned:
+            import sys
+            sys.argv.extend(["--config-cleaned"])
         elevate_privileges()
         # elevate_privileges() will exit this process and run the elevated one
         # We only reach here if elevation failed
@@ -902,19 +934,12 @@ def vhost_remove(
 
     try:
         hosts_mgr = HostsManager()
+        hosts_removed = hosts_mgr.remove_entry(full_domain)
 
-        if hosts_mgr.remove_entry(full_domain):
+        if hosts_removed:
             print_success(f"Removed vhost: {full_domain}")
-
-            # Remove from config
-            from htb_admin.config import load_config, save_config
-
-            config = load_config()
-            if machine_name_lower in config.vhosts and full_domain in config.vhosts[machine_name_lower]:
-                config.vhosts[machine_name_lower].remove(full_domain)
-                if not config.vhosts[machine_name_lower]:
-                    del config.vhosts[machine_name_lower]
-                save_config(config)
+        elif config_cleaned:
+            print_success(f"Cleaned up vhost config: {full_domain}")
         else:
             print_info(f"No entry found for {full_domain}")
 
