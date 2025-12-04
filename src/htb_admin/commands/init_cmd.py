@@ -100,6 +100,6 @@ def run_init() -> None:
     console.print("\n[bold green]✓ Setup complete![/bold green]")
     console.print(f"\nConfiguration saved to: {get_config_dir() / 'config.yaml'}")
     console.print("\nYou can now use htb-admin commands:")
-    console.print("  htb-admin machine spawn <machine-name>")
+    console.print("  htb-admin machine start <machine-name>")
     console.print("  htb-admin info user")
     console.print("  htb-admin machine list\n")
