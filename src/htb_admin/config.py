@@ -67,6 +67,13 @@ class NotificationsConfig(BaseModel):
     webhook_url: str | None = None
 
 
+class ActiveConfig(BaseModel):
+    """Active item tracking."""
+
+    machine: str | None = None
+    prolab: str | None = None
+
+
 class Config(BaseModel):
     """Main configuration model."""
 
@@ -77,6 +84,7 @@ class Config(BaseModel):
     preferences: PreferencesConfig = Field(default_factory=PreferencesConfig)
     cache: CacheConfig = Field(default_factory=CacheConfig)
     notifications: NotificationsConfig = Field(default_factory=NotificationsConfig)
+    active: ActiveConfig = Field(default_factory=ActiveConfig)
     vhosts: dict[str, list[str]] = Field(default_factory=dict)
 
 
@@ -195,4 +203,24 @@ def set_config_value(key: str, value: Any) -> None:
     else:
         raise ValueError(f"Invalid configuration key: {key}")
 
+    save_config(config)
+
+
+def get_active_prolab() -> str | None:
+    """Get the currently active prolab."""
+    config = load_config()
+    return config.active.prolab
+
+
+def set_active_prolab(name: str) -> None:
+    """Set the active prolab."""
+    config = load_config()
+    config.active.prolab = name
+    save_config(config)
+
+
+def clear_active_prolab() -> None:
+    """Clear the active prolab."""
+    config = load_config()
+    config.active.prolab = None
     save_config(config)
