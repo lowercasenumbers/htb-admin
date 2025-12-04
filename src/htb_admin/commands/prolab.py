@@ -6,8 +6,14 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from htb_admin.api.client import HTBAuthenticationError, HTBClient
 from htb_admin.api.prolabs import ProLabAPI
+from htb_admin.config import (
+    clear_active_prolab,
+    get_active_prolab,
+    set_active_prolab,
+)
 from htb_admin.utils.formatters import (
     print_error,
+    print_info,
     print_prolab_info,
     print_prolab_progress,
     print_prolab_table,
@@ -20,6 +26,26 @@ app = typer.Typer(
     help="ProLab management commands",
     context_settings={"help_option_names": ["-h", "--help"]},
 )
+
+
+def _resolve_prolab_name(provided_name: str | None) -> str:
+    """Resolve prolab name from argument or active prolab.
+
+    If a name is provided explicitly, it becomes the active prolab.
+    If no name is provided, use the active prolab (or error if none set).
+    """
+    if provided_name:
+        # Update active prolab when explicit name provided
+        set_active_prolab(provided_name)
+        return provided_name
+
+    active = get_active_prolab()
+    if not active:
+        print_error("No active prolab set and no name provided")
+        print_info("Use 'htb-admin prolab use <name>' to set an active prolab")
+        raise typer.Exit(1)
+
+    return active
 
 
 @app.command("list")
@@ -59,13 +85,49 @@ def list_prolabs(
         raise typer.Exit(1)
 
 
+@app.command("use")
+def use(
+    name: str | None = typer.Argument(None, help="ProLab name to set as active"),
+    clear: bool = typer.Option(False, "--clear", help="Clear active prolab"),
+) -> None:
+    """Set the active prolab for subsequent commands."""
+    if clear:
+        clear_active_prolab()
+        print_success("Cleared active prolab")
+        return
+
+    if not name:
+        print_error("Provide a prolab name or use --clear")
+        print_info("Usage: htb-admin prolab use <name>")
+        print_info("   Or: htb-admin prolab use --clear")
+        raise typer.Exit(1)
+
+    set_active_prolab(name)
+    print_success(f"Set active prolab: {name}")
+
+
+@app.command("active")
+def active() -> None:
+    """Show the currently active prolab."""
+    active_prolab = get_active_prolab()
+
+    if not active_prolab:
+        print_info("No active prolab set")
+        print_info("Use 'htb-admin prolab use <name>' to set one")
+    else:
+        print_success(f"Active prolab: {active_prolab}")
+
+
 @app.command()
 def info(
-    prolab_name_or_id: str = typer.Argument(..., help="ProLab name or ID"),
+    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
 ) -> None:
     """Display detailed prolab information."""
     try:
+        # Resolve prolab name from argument or active
+        prolab_name_or_id = _resolve_prolab_name(prolab_name_or_id)
+
         with HTBClient() as client:
             prolab_api = ProLabAPI(client)
 
@@ -133,11 +195,14 @@ def info(
 
 @app.command()
 def status(
-    prolab_name_or_id: str = typer.Argument(..., help="ProLab name or ID"),
+    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
 ) -> None:
     """Display your status and progress in a prolab."""
     try:
+        # Resolve prolab name from argument or active
+        prolab_name_or_id = _resolve_prolab_name(prolab_name_or_id)
+
         with HTBClient() as client:
             prolab_api = ProLabAPI(client)
 
@@ -202,13 +267,16 @@ def status(
 
 @app.command()
 def reset(
-    prolab_name_or_id: str = typer.Argument(..., help="ProLab name or ID"),
+    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
     confirm: bool = typer.Option(
         False, "--yes", "-y", help="Skip confirmation prompt"
     ),
 ) -> None:
     """Request a reset for a prolab."""
     try:
+        # Resolve prolab name from argument or active
+        prolab_name_or_id = _resolve_prolab_name(prolab_name_or_id)
+
         with HTBClient() as client:
             prolab_api = ProLabAPI(client)
 
@@ -280,10 +348,13 @@ def reset(
 @app.command()
 def submit(
     flag: str = typer.Argument(..., help="Flag to submit"),
-    prolab_name_or_id: str = typer.Argument(..., help="ProLab name or ID"),
+    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
 ) -> None:
     """Submit a flag for a prolab."""
     try:
+        # Resolve prolab name from argument or active
+        prolab_name_or_id = _resolve_prolab_name(prolab_name_or_id)
+
         with HTBClient() as client:
             prolab_api = ProLabAPI(client)
 
