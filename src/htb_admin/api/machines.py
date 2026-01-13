@@ -3,7 +3,9 @@
 from datetime import datetime
 
 from htb_admin.api.client import HTBClient
+from htb_admin.api.vpn import VPNAPI
 from htb_admin.models.machine import Machine, MachineInstance
+from htb_admin.utils.vpn_detector import detect_vpn_connection
 
 
 class MachineAPI:
@@ -290,7 +292,13 @@ class MachineAPI:
 
         return Machine(**machine_data)
 
-    def spawn_machine(self, machine_id: int, max_retries: int = 50, retry_delay: float = 10.0) -> MachineInstance:
+    def spawn_machine(
+        self,
+        machine_id: int,
+        max_retries: int = 50,
+        retry_delay: float = 10.0,
+        ensure_vpn_server: bool = True,
+    ) -> MachineInstance:
         """
         Spawn a machine instance.
 
@@ -298,11 +306,17 @@ class MachineAPI:
             machine_id: Machine ID
             max_retries: Maximum number of retries to fetch IP (default: 50)
             retry_delay: Delay in seconds between retries (default: 10.0)
+            ensure_vpn_server: If True, ensures the machine spawns on the
+                currently connected VPN server (default: True)
 
         Returns:
             Machine instance details
         """
         import time
+
+        # Ensure the machine spawns on the correct VPN server
+        if ensure_vpn_server:
+            self._ensure_vpn_server_for_spawn()
 
         # Spawn the machine (only returns a message)
         self.client.post("/vm/spawn", json={"machine_id": machine_id})
@@ -551,3 +565,45 @@ class MachineAPI:
             pass
 
         return None
+
+    def _ensure_vpn_server_for_spawn(self) -> None:
+        """
+        Ensure the assigned VPN server matches the currently connected VPN.
+
+        This detects which VPN server the user is connected to and switches
+        the HTB account's assigned server if needed. This ensures machines
+        spawn on the VPN instance the user is actually connected to.
+
+        Silently does nothing if:
+        - No VPN connection is detected
+        - Unable to determine the connected server
+        - The API doesn't support server switching
+        """
+        try:
+            # Detect the currently connected VPN
+            vpn_connection = detect_vpn_connection()
+
+            if not vpn_connection.is_connected or not vpn_connection.hostname:
+                # No VPN connection or can't determine server - skip
+                return
+
+            # Determine the product type from the VPN connection
+            product = vpn_connection.product or "labs"
+
+            # Map product types to API product names
+            product_map = {
+                "labs": "labs",
+                "release_arena": "release_arena",
+                "competitive": "release_arena",
+                "pro_labs": "pro_labs",
+            }
+            api_product = product_map.get(product, "labs")
+
+            # Use the VPN API to ensure the server matches
+            vpn_api = VPNAPI(self.client)
+            vpn_api.ensure_server_for_hostname(vpn_connection.hostname, api_product)
+
+        except Exception:
+            # If anything fails, proceed anyway - the spawn might still work
+            # on whatever server is currently assigned
+            pass
