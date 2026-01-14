@@ -11,6 +11,7 @@ from htb_admin.api.users import UserAPI
 from htb_admin.utils.formatters import (
     print_error,
     print_info,
+    print_user_content,
     print_user_info,
     print_warning,
 )
@@ -73,6 +74,11 @@ def info(
                     user_obj = user_api.get_current_user()
 
             print_user_info(user_obj)
+
+            # Fetch and display created content
+            user_content = user_api.get_user_content(user_obj.id)
+            if user_content and user_content.has_content:
+                print_user_content(user_content)
 
     except HTBAuthenticationError:
         print_error("Authentication failed. Run 'htb-admin init' to configure your API token")

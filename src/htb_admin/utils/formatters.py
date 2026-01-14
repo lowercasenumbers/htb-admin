@@ -632,6 +632,79 @@ def print_user_info(user: Any) -> None:
     console.print()
 
 
+def print_user_content(content: Any) -> None:
+    """
+    Print user created content (machines, challenges, etc).
+
+    Args:
+        content: UserContent object
+    """
+    from rich.panel import Panel
+
+    # Created Machines
+    if content.machines:
+        machines_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        machines_table.add_column("Name", style="bold")
+        machines_table.add_column("OS", style="blue")
+        machines_table.add_column("Difficulty")
+        machines_table.add_column("Rating", justify="right")
+        machines_table.add_column("User Owns", justify="right", style="green")
+        machines_table.add_column("Root Owns", justify="right", style="red")
+
+        for machine in content.machines:
+            difficulty_color = get_difficulty_color(machine.difficulty)
+            machines_table.add_row(
+                machine.name,
+                machine.os or "-",
+                Text(machine.difficulty or "-", style=difficulty_color),
+                f"{machine.rating:.1f}" if machine.rating else "-",
+                str(machine.user_owns),
+                str(machine.system_owns),
+            )
+
+        console.print(Panel(machines_table, title=f"[bold]Created Machines ({len(content.machines)})[/bold]", border_style="cyan"))
+
+    # Created Challenges
+    if content.challenges:
+        challenges_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        challenges_table.add_column("Name", style="bold")
+        challenges_table.add_column("Category", style="blue")
+        challenges_table.add_column("Difficulty")
+        challenges_table.add_column("Rating", justify="right")
+        challenges_table.add_column("Solves", justify="right", style="green")
+
+        for challenge in content.challenges:
+            difficulty_color = get_difficulty_color(challenge.difficulty)
+            challenges_table.add_row(
+                challenge.name,
+                challenge.category or "-",
+                Text(challenge.difficulty or "-", style=difficulty_color),
+                f"{challenge.rating:.1f}" if challenge.rating else "-",
+                str(challenge.solves),
+            )
+
+        console.print(Panel(challenges_table, title=f"[bold]Created Challenges ({len(content.challenges)})[/bold]", border_style="cyan"))
+
+    # Created Sherlocks
+    if content.sherlocks:
+        sherlocks_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        sherlocks_table.add_column("Name", style="bold")
+        sherlocks_table.add_column("Difficulty")
+        sherlocks_table.add_column("Rating", justify="right")
+
+        for sherlock in content.sherlocks:
+            difficulty_color = get_difficulty_color(sherlock.difficulty)
+            sherlocks_table.add_row(
+                sherlock.name,
+                Text(sherlock.difficulty or "-", style=difficulty_color),
+                f"{sherlock.rating:.1f}" if sherlock.rating else "-",
+            )
+
+        console.print(Panel(sherlocks_table, title=f"[bold]Created Sherlocks ({len(content.sherlocks)})[/bold]", border_style="cyan"))
+
+    console.print()
+
+
 def print_instance_table(instances: list[Any]) -> None:
     """
     Print active instances in a formatted table.
