@@ -1,8 +1,9 @@
 """User API endpoints."""
 
+from typing import Any
 
 from htb_admin.api.client import HTBClient
-from htb_admin.models.user import User
+from htb_admin.models.user import User, UserContent
 
 
 class UserAPI:
@@ -102,5 +103,23 @@ class UserAPI:
 
             return None
 
+        except Exception:
+            return None
+
+    def get_user_content(self, user_id: int) -> UserContent | None:
+        """
+        Get content created by a user (machines, challenges, etc).
+
+        Args:
+            user_id: User ID
+
+        Returns:
+            UserContent with created machines, challenges, sherlocks, and writeups
+        """
+        try:
+            data = self.client.get(f"/user/profile/content/{user_id}")
+            if "profile" in data and "content" in data["profile"]:
+                return UserContent(**data["profile"]["content"])
+            return None
         except Exception:
             return None
