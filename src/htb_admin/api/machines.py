@@ -368,16 +368,21 @@ class MachineAPI:
         self.client.post("/vm/terminate", json={"machine_id": machine_id})
         return True
 
-    def reset_machine(self, machine_id: int) -> bool:
+    def reset_machine(self, machine_id: int, ensure_vpn_server: bool = True) -> bool:
         """
         Reset a machine instance.
 
         Args:
             machine_id: Machine ID
+            ensure_vpn_server: Whether to ensure VPN server matches before reset
 
         Returns:
             True if successful
         """
+        # Ensure the reset happens on the correct VPN server
+        if ensure_vpn_server:
+            self._ensure_vpn_server_for_spawn()
+
         self.client.post("/vm/reset", json={"machine_id": machine_id})
         return True
 
