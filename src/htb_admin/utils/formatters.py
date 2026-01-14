@@ -1129,3 +1129,139 @@ def print_prolab_progress(prolab: Any, progress: Any, flags: list[Any], debug: b
         console.print(Panel(flags_table, title="[bold]Flags[/bold]", border_style="cyan"))
 
     console.print()
+
+
+def print_challenge_table(challenges: list[Any]) -> None:
+    """
+    Print challenges in a formatted table.
+
+    Args:
+        challenges: List of Challenge objects
+    """
+    table = Table(title="Challenges")
+
+    table.add_column("ID", style="cyan", no_wrap=True)
+    table.add_column("Name", style="bold")
+    table.add_column("Category", style="blue")
+    table.add_column("Difficulty", no_wrap=True)
+    table.add_column("Points", justify="right")
+    table.add_column("Solves", justify="right")
+    table.add_column("Status", style="green")
+
+    for challenge in challenges:
+        difficulty_color = get_difficulty_color(challenge.difficulty)
+        difficulty_text = Text(
+            challenge.difficulty or "Unknown",
+            style=difficulty_color
+        )
+
+        if challenge.solved:
+            status = Text("Solved", style="green")
+        elif challenge.retired:
+            status = Text("Retired", style="dim")
+        else:
+            status = Text("Active", style="yellow")
+
+        table.add_row(
+            str(challenge.id),
+            challenge.name,
+            challenge.category or "-",
+            difficulty_text,
+            str(challenge.points),
+            str(challenge.solves),
+            status,
+        )
+
+    console.print(table)
+
+
+def print_challenge_info(challenge: Any) -> None:
+    """
+    Print detailed challenge information.
+
+    Args:
+        challenge: Challenge object
+    """
+    from rich.panel import Panel
+
+    difficulty_color = get_difficulty_color(challenge.difficulty)
+
+    # Header
+    console.print(f"\n[bold cyan]Challenge: {challenge.name}[/bold cyan]")
+    console.print()
+
+    # Basic Info Panel
+    info = Table.grid(padding=(0, 2))
+    info.add_column(style="cyan", justify="right")
+    info.add_column()
+
+    info.add_row("ID:", str(challenge.id))
+    info.add_row("Category:", challenge.category or "-")
+    info.add_row(
+        "Difficulty:",
+        Text(challenge.difficulty or "Unknown", style=difficulty_color)
+    )
+    info.add_row("Points:", str(challenge.points))
+    info.add_row("Solves:", str(challenge.solves))
+
+    # Status
+    if challenge.solved:
+        status = "[green]Solved[/green]"
+    elif challenge.retired:
+        status = "[dim]Retired[/dim]"
+    else:
+        status = "[yellow]Active[/yellow]"
+    info.add_row("Status:", status)
+
+    # Features
+    features = []
+    if challenge.has_docker:
+        features.append("[cyan]Docker Instance[/cyan]")
+    if challenge.has_download:
+        features.append("[cyan]Downloadable[/cyan]")
+    if features:
+        info.add_row("Features:", " | ".join(features))
+
+    # Authors
+    authors = []
+    if challenge.creator_name:
+        authors.append(challenge.creator_name)
+    if challenge.creator2_name:
+        authors.append(challenge.creator2_name)
+    if authors:
+        info.add_row("Author(s):", ", ".join(authors))
+
+    # First blood
+    if challenge.first_blood_user:
+        blood_text = challenge.first_blood_user
+        if challenge.first_blood_time:
+            blood_text += f" ({challenge.first_blood_time})"
+        info.add_row("First Blood:", f"[red]{blood_text}[/red]")
+
+    # Release date
+    if challenge.release_date:
+        release_str = format_datetime_local(challenge.release_date, "%Y-%m-%d %H:%M %Z")
+        info.add_row("Released:", release_str)
+
+    console.print(Panel(info, title="[bold]Challenge Info[/bold]", border_style="cyan"))
+
+    # Description Panel
+    if challenge.description:
+        description = html_to_plain_text(challenge.description)
+        console.print(
+            Panel(description, title="[bold]Description[/bold]", border_style="cyan")
+        )
+
+    # Active instance info
+    if challenge.docker_ip:
+        instance_info = Table.grid(padding=(0, 2))
+        instance_info.add_column(style="green", justify="right")
+        instance_info.add_column()
+        instance_info.add_row("IP:", challenge.docker_ip)
+        if challenge.docker_ports:
+            instance_info.add_row("Port(s):", str(challenge.docker_ports))
+        console.print(
+            Panel(instance_info, title="[bold green]Active Instance[/bold green]", border_style="green")
+        )
+
+    console.print()
