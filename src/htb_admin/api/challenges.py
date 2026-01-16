@@ -316,7 +316,7 @@ class ChallengeAPI:
         data = self.client.post(
             "/challenge/own",
             json={
-                "id": challenge_id,
+                "challenge_id": challenge_id,
                 "flag": flag,
                 "difficulty": difficulty,
             },
