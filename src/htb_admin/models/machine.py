@@ -121,6 +121,7 @@ class MachineInstance(BaseModel):
     ip: str
     expires_at: datetime | None = None
     spawned_at: datetime | None = None
+    vpn_server_id: int | None = None
 
     @property
     def is_expired(self) -> bool:
