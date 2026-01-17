@@ -322,7 +322,14 @@ class ChallengeAPI:
             },
         )
 
-        success = data.get("success", False) or data.get("status") == "success"
+        # HTB API may return success in various ways
+        success = (
+            data.get("success", False)
+            or data.get("correct", False)
+            or data.get("isCorrect", False)
+            or data.get("status") in ("success", "correct")
+            or "congratulations" in data.get("message", "").lower()
+        )
         message = data.get("message", "Flag submitted")
 
         return success, message
