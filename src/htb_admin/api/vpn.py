@@ -203,6 +203,38 @@ class VPNAPI:
 
         return True
 
+    def get_server_by_id(self, server_id: int) -> tuple[VPNServer | None, str | None]:
+        """
+        Find a server by its ID across all products.
+
+        Args:
+            server_id: Server ID to find
+
+        Returns:
+            Tuple of (VPNServer, product_type) or (None, None) if not found
+        """
+        # Check labs first (most common)
+        for product in ("labs", "release_arena"):
+            _, servers = self._get_servers_for_product(product)
+            for server in servers:
+                if server.id == server_id:
+                    return server, product
+
+        return None, None
+
+    def get_product_for_server_id(self, server_id: int) -> str | None:
+        """
+        Determine the product type (labs, release_arena) for a server ID.
+
+        Args:
+            server_id: Server ID to check
+
+        Returns:
+            Product type string or None if not found
+        """
+        _, product = self.get_server_by_id(server_id)
+        return product
+
     def ensure_server_for_hostname(self, hostname: str, product: str = "labs") -> bool:
         """
         Ensure the assigned server matches the given hostname.

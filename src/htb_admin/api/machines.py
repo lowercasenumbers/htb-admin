@@ -368,63 +368,18 @@ class MachineAPI:
         self.client.post("/vm/terminate", json={"machine_id": machine_id})
         return True
 
-    def reset_machine(self, machine_id: int, ensure_vpn_server: bool = True) -> bool:
+    def reset_machine(self, machine_id: int) -> bool:
         """
         Reset a machine instance.
 
         Args:
             machine_id: Machine ID
-            ensure_vpn_server: Whether to ensure VPN server matches before reset
 
         Returns:
             True if successful
         """
-        # Ensure the reset happens on the correct VPN server
-        # For reset, we need to use the server where the machine is running
-        if ensure_vpn_server:
-            self._ensure_vpn_server_for_reset(machine_id)
-
         self.client.post("/vm/reset", json={"machine_id": machine_id})
         return True
-
-    def _ensure_vpn_server_for_reset(self, machine_id: int) -> None:
-        """
-        Ensure the assigned VPN server matches where the machine is running.
-
-        For reset operations, we need to be on the same VPN server as the
-        machine instance, not necessarily where the user is connected.
-        """
-        try:
-            from htb_admin.api.vpn import VPNAPI
-
-            # Find the active instance for this machine
-            active_machines = self.get_active_machines()
-            target_vpn_server_id = None
-
-            for instance in active_machines:
-                if instance.machine_id == machine_id:
-                    target_vpn_server_id = instance.vpn_server_id
-                    break
-
-            if not target_vpn_server_id:
-                # Machine not found in active list, skip VPN switching
-                return
-
-            # Check if we're already on the correct server
-            vpn_api = VPNAPI(self.client)
-            current_server_id = vpn_api.get_assigned_server_id(product="labs")
-
-            if current_server_id == target_vpn_server_id:
-                # Already on the correct server
-                return
-
-            # Switch to the machine's VPN server
-            vpn_api.switch_server(target_vpn_server_id)
-
-        except Exception:
-            # If anything fails, proceed without switching
-            # The API will return an error if the server is wrong
-            pass
 
     def get_active_machines(self) -> list[MachineInstance]:
         """

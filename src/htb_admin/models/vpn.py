@@ -31,26 +31,6 @@ class VPNConnectionInfo(BaseModel):
     connected_server: VPNServer | None = None
 
 
-# Known VPN server ID mappings (from HTB API documentation)
-# These map server IDs to their hostnames for detection
-VPN_SERVER_HOSTNAMES = {
-    # Labs - Free servers
-    1: "edge-eu-free-1.hackthebox.eu",
-    201: "edge-eu-free-2.hackthebox.eu",
-    253: "edge-eu-free-3.hackthebox.eu",
-    113: "edge-us-free-1.hackthebox.eu",
-    202: "edge-us-free-2.hackthebox.eu",
-    254: "edge-us-free-3.hackthebox.eu",
-    177: "edge-au-free-1.hackthebox.eu",
-    251: "edge-sg-free-1.hackthebox.eu",
-    # VIP servers (IDs may vary)
-    # Release Arena servers use different naming: edge-<region>-release-<number>
-}
-
-# Reverse mapping: hostname to server ID
-HOSTNAME_TO_SERVER_ID = {v: k for k, v in VPN_SERVER_HOSTNAMES.items()}
-
-
 def parse_server_from_hostname(hostname: str) -> dict[str, str] | None:
     """
     Parse server info from hostname.

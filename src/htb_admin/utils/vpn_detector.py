@@ -57,8 +57,12 @@ def detect_vpn_connection() -> VPNConnection:
     # Parse the config file to get the remote server
     hostname = _parse_remote_from_config(config_file)
 
-    # Determine product type from config filename
-    product = _detect_product_from_config(config_file)
+    # Determine product type - prefer hostname-based detection as it's more reliable
+    # The hostname contains the actual server type (e.g., "release" vs "free")
+    product = _detect_product_from_hostname(hostname)
+    if not product:
+        # Fall back to config filename-based detection
+        product = _detect_product_from_config(config_file)
 
     return VPNConnection(
         is_connected=True,
@@ -181,6 +185,44 @@ def _parse_remote_from_config(config_path: str) -> str | None:
 
     except Exception:
         return None
+
+
+def _detect_product_from_hostname(hostname: str | None) -> str | None:
+    """
+    Detect the HTB product type from the VPN server hostname.
+
+    This is more reliable than config filename detection because the
+    hostname directly indicates the server type.
+
+    Args:
+        hostname: VPN server hostname (e.g., edge-us-release-1.hackthebox.eu)
+
+    Returns:
+        Product type (labs, release_arena, etc.) or None
+    """
+    if not hostname:
+        return None
+
+    hostname_lower = hostname.lower()
+
+    # Parse server info from hostname to get the type
+    server_info = parse_server_from_hostname(hostname)
+    if server_info:
+        server_type = server_info.get("type", "").lower()
+        if server_type == "release":
+            return "release_arena"
+        elif server_type in ("free", "vip"):
+            return "labs"
+
+    # Fallback: check for keywords in hostname
+    if "release" in hostname_lower:
+        return "release_arena"
+    elif "competitive" in hostname_lower:
+        return "release_arena"
+    elif "free" in hostname_lower or "vip" in hostname_lower:
+        return "labs"
+
+    return None
 
 
 def _detect_product_from_config(config_path: str) -> str | None:
