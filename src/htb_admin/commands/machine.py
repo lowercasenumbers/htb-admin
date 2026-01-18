@@ -37,6 +37,98 @@ app.add_typer(hosts_app, name="hosts")
 app.add_typer(vhost_app, name="vhost")
 
 
+def _check_vpn_mismatch(
+    machine_vpn_server_id: int | None, machine_name: str, client: HTBClient | None = None
+) -> None:
+    """
+    Check if the user's connected VPN matches where the machine is running.
+    Warns if there's a mismatch that could cause issues.
+
+    Args:
+        machine_vpn_server_id: The VPN server ID where the machine is running
+        machine_name: Name of the machine (for display)
+        client: Optional HTBClient for API calls (to determine server product type)
+    """
+    if not machine_vpn_server_id:
+        return
+
+    try:
+        from htb_admin.utils.vpn_detector import detect_vpn_connection
+
+        vpn_connection = detect_vpn_connection()
+
+        if not vpn_connection.is_connected:
+            return
+
+        # Get the user's VPN product type
+        user_product = vpn_connection.product
+
+        # Try to determine the machine's VPN server product type via API
+        machine_product = None
+        machine_server_name = None
+        if client:
+            try:
+                from htb_admin.api.vpn import VPNAPI
+
+                vpn_api = VPNAPI(client)
+                server, machine_product = vpn_api.get_server_by_id(machine_vpn_server_id)
+                if server:
+                    machine_server_name = server.friendly_name or server.hostname
+            except Exception:
+                pass
+
+        # Only warn if we can confirm there's an actual mismatch
+        if user_product and machine_product and user_product != machine_product:
+            # Normalize product names for comparison
+            user_on_release = user_product in ("release_arena", "competitive")
+            machine_on_release = machine_product in ("release_arena", "competitive")
+
+            if user_on_release and not machine_on_release:
+                server_desc = machine_server_name or f"server {machine_vpn_server_id}"
+                print_warning(
+                    f"You are connected to Release Arena VPN but machine '{machine_name}' "
+                    f"is running on lab VPN ({server_desc})."
+                )
+                print_info("Disconnect from Release Arena and connect to your lab VPN instead.")
+            elif not user_on_release and machine_on_release:
+                server_desc = machine_server_name or f"server {machine_vpn_server_id}"
+                print_warning(
+                    f"You are connected to lab VPN but machine '{machine_name}' "
+                    f"is running on Release Arena ({server_desc})."
+                )
+                print_info("Connect to the Release Arena VPN to access this machine.")
+
+    except Exception:
+        # Don't fail if VPN detection fails
+        pass
+
+
+def _check_release_arena_for_spawn(machine_name: str) -> None:
+    """
+    Check if user is on Release Arena VPN when spawning a lab machine.
+    Warns about potential connectivity issues.
+    """
+    try:
+        from htb_admin.utils.vpn_detector import detect_vpn_connection
+
+        vpn_connection = detect_vpn_connection()
+
+        if not vpn_connection.is_connected:
+            return
+
+        # Check if on release arena VPN when spawning a lab machine
+        if vpn_connection.product in ("release_arena", "competitive"):
+            print_warning(
+                f"You are connected to Release Arena VPN. Machine '{machine_name}' "
+                "will spawn on your lab VPN server."
+            )
+            print_info("You may need to disconnect from Release Arena and connect to lab VPN to access it.")
+
+    except Exception:
+        # Don't fail if VPN detection fails
+        pass
+
+
 @app.command(name="start")
 def start(
     ctx: typer.Context,
@@ -151,6 +243,9 @@ def start(
                 if not success:
                     # User cancelled
                     raise typer.Exit(0)
+
+            # Check for VPN mismatch warning before spawn
+            _check_release_arena_for_spawn(machine.name)
 
             # Start machine (with retry logic if we just waited for release)
             spawn_retry_attempts = 3 if wait_release else 1
@@ -427,13 +522,18 @@ def reset(
                 machine_id = instance.machine_id
                 display_name = instance.machine_name
 
-            # Get current IP before reset (for comparison)
+            # Get current IP and VPN server before reset (for comparison)
             old_ip = None
+            machine_vpn_server_id = None
             active_machines = machine_api.get_active_machines()
             for inst in active_machines:
                 if inst.machine_id == machine_id:
                     old_ip = inst.ip
+                    machine_vpn_server_id = inst.vpn_server_id
                     break
+
+            # Check for VPN mismatch and warn user
+            _check_vpn_mismatch(machine_vpn_server_id, display_name, client)
 
             # Reset machine
             with Progress(
