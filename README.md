@@ -7,6 +7,8 @@ A command-line tool for HackTheBox administration and automation, designed for c
 ## Features
 
 - 🚀 **Machine Management** - List, start, stop, and reset machines
+- 🎯 **Challenge Management** - List, download, start/stop Docker instances, submit flags
+- 🔬 **ProLab Support** - Manage Pro Labs, track progress, submit flags
 - 📝 **Automatic Hosts File** - Auto-update `/etc/hosts` with machine IPs
 - 🌐 **Virtual Host Support** - Manage vhosts as you discover them
 - ⏱️ **Competitive Mode** - Wait-for-release with auto-detection and countdown
@@ -55,6 +57,7 @@ This will:
 
 ### 2. Start Hacking
 
+**Machines:**
 ```bash
 # Start a machine
 htb-admin machine start sau
@@ -67,6 +70,32 @@ htb-admin machine submit <flag> --difficulty 7
 
 # Stop when done
 htb-admin machine stop
+```
+
+**Challenges:**
+```bash
+# List challenges
+htb-admin challenge list --category Web
+
+# Download and start a challenge
+htb-admin challenge download <challenge-name> --unzip
+htb-admin challenge start <challenge-name>
+
+# Submit flag
+htb-admin challenge submit <challenge-name> <flag> --difficulty 70
+```
+
+**Pro Labs:**
+```bash
+# List and set active prolab
+htb-admin prolab list
+htb-admin prolab use <prolab-name>
+
+# Check your progress
+htb-admin prolab status
+
+# Submit flags
+htb-admin prolab submit <flag>
 ```
 
 ---
@@ -270,36 +299,297 @@ htb-admin machine vhost list <machine-name>
 
 ---
 
-### Information Commands
+### Challenge Management
 
-#### `info user`
+Manage HackTheBox challenges including listing, downloading files, starting Docker instances, and submitting flags.
+
+#### `challenge list`
+
+List available challenges.
+
+```bash
+# List active challenges
+htb-admin challenge list
+
+# List retired challenges
+htb-admin challenge list --retired
+
+# Filter by category
+htb-admin challenge list --category Web
+htb-admin challenge list --category Crypto --retired
+
+# Limit results
+htb-admin challenge list --limit 50
+```
+
+**Options:**
+- `--category`, `-c` - Filter by category (Web, Crypto, Pwn, Reversing, etc.)
+- `--retired`, `-r` - Include retired challenges
+- `--limit`, `-l` - Maximum number to show
+
+---
+
+#### `challenge info`
+
+Display detailed challenge information.
+
+```bash
+# Show challenge details
+htb-admin challenge info <challenge-name>
+
+# Show by ID
+htb-admin challenge info 123
+
+# Show raw API response
+htb-admin challenge info <challenge-name> --debug
+```
+
+---
+
+#### `challenge download`
+
+Download challenge files.
+
+```bash
+# Download challenge files
+htb-admin challenge download <challenge-name>
+
+# Download and auto-extract
+htb-admin challenge download <challenge-name> --unzip
+
+# Specify output directory
+htb-admin challenge download <challenge-name> --output ~/challenges/
+```
+
+**Options:**
+- `--output`, `-o` - Output directory
+- `--unzip`, `-u` - Extract files after download (uses password: hackthebox)
+
+**Note:** Challenge files are ZIP-encrypted with password `hackthebox`
+
+---
+
+#### `challenge start`
+
+Start a challenge Docker instance.
+
+```bash
+# Start challenge instance
+htb-admin challenge start <challenge-name>
+
+# Wait for challenge release (competitive mode)
+htb-admin challenge start --wait-release
+
+# Start specific challenge at release time
+htb-admin challenge start <challenge-name> --wait-release
+
+# Override release time
+htb-admin challenge start <challenge-name> \
+  --wait-release \
+  --release-time "2026-01-30 18:00:00"
+
+# Run in background
+htb-admin challenge start --wait-release --daemon
+```
+
+**Options:**
+- `--wait-release` - Wait for release time (auto-detects upcoming challenge)
+- `--release-time` - Manual release time override
+- `--daemon`, `-d` - Run in background mode
+
+---
+
+#### `challenge stop`
+
+Stop a challenge Docker instance.
+
+```bash
+# Stop challenge instance
+htb-admin challenge stop <challenge-name>
+```
+
+---
+
+#### `challenge submit`
+
+Submit a flag for a challenge.
+
+```bash
+# Submit flag
+htb-admin challenge submit <challenge-name> <flag>
+
+# Submit with difficulty rating (10-100, multiples of 10)
+htb-admin challenge submit <challenge-name> <flag> --difficulty 70
+```
+
+**Options:**
+- `--difficulty`, `-d` - Difficulty rating (10-100 in multiples of 10)
+
+---
+
+#### `challenge categories`
+
+List all challenge categories.
+
+```bash
+# Show available categories
+htb-admin challenge categories
+```
+
+---
+
+### ProLab Management
+
+Manage HackTheBox Pro Labs including tracking progress, managing active labs, and submitting flags.
+
+#### `prolab list`
+
+List available Pro Labs.
+
+```bash
+# List all prolabs
+htb-admin prolab list
+
+# Show only active prolabs
+htb-admin prolab list --active
+```
+
+**Options:**
+- `--active`, `-a` - Show only active prolabs
+
+---
+
+#### `prolab use`
+
+Set the active Pro Lab for subsequent commands.
+
+```bash
+# Set active prolab
+htb-admin prolab use <prolab-name>
+
+# Clear active prolab
+htb-admin prolab use --clear
+```
+
+**Note:** Setting an active Pro Lab allows you to omit the prolab name in other commands.
+
+---
+
+#### `prolab active`
+
+Show the currently active Pro Lab.
+
+```bash
+# Display active prolab
+htb-admin prolab active
+```
+
+---
+
+#### `prolab info`
+
+Display detailed Pro Lab information.
+
+```bash
+# Show info for active prolab
+htb-admin prolab info
+
+# Show info for specific prolab
+htb-admin prolab info <prolab-name>
+
+# Show by ID
+htb-admin prolab info 5
+
+# Show with debug info
+htb-admin prolab info <prolab-name> --debug
+```
+
+---
+
+#### `prolab status`
+
+Display your progress and status in a Pro Lab.
+
+```bash
+# Show status for active prolab
+htb-admin prolab status
+
+# Show status for specific prolab
+htb-admin prolab status <prolab-name>
+
+# Show with debug info
+htb-admin prolab status <prolab-name> --debug
+```
+
+Shows completed flags, progress percentage, and remaining objectives.
+
+---
+
+#### `prolab reset`
+
+Request a reset for a Pro Lab.
+
+```bash
+# Reset active prolab (with confirmation)
+htb-admin prolab reset
+
+# Reset specific prolab
+htb-admin prolab reset <prolab-name>
+
+# Skip confirmation
+htb-admin prolab reset <prolab-name> --yes
+```
+
+**Options:**
+- `--yes`, `-y` - Skip confirmation prompt
+
+---
+
+#### `prolab submit`
+
+Submit a flag for a Pro Lab.
+
+```bash
+# Submit flag for active prolab
+htb-admin prolab submit <flag>
+
+# Submit flag for specific prolab
+htb-admin prolab submit <flag> <prolab-name>
+```
+
+**Note:** If you have an active Pro Lab set with `prolab use`, you can omit the prolab name.
+
+---
+
+### User & Team Information
+
+#### `user info`
 
 Display user profile and statistics.
 
 ```bash
 # View your own profile
-htb-admin info user
+htb-admin user info
 
 # View another user's profile
-htb-admin info user <username>
+htb-admin user info <username>
+
+# Show debug information
+htb-admin user info <username> --debug
 ```
 
-#### `info machine`
+---
 
-Display detailed machine information.
-
-```bash
-# View machine details
-htb-admin info machine <machine-name-or-id>
-```
-
-#### `info team`
+#### `team info`
 
 Display team information.
 
 ```bash
 # View team details
-htb-admin info team <team-name-or-id>
+htb-admin team info <team-name-or-id>
+
+# Show debug information
+htb-admin team info <team-name-or-id> --debug
 ```
 
 ---
@@ -429,56 +719,19 @@ Press `Ctrl+C` to cancel the countdown at any time.
 
 ---
 
-## Development
-
-### Setup
-
-```bash
-git clone https://gitlab.com/lowercasenumbers/htb-admin.git
-cd htb-admin
-
-# Install with dev dependencies
-uv pip install -e ".[dev]"
-```
-
-### Testing
-
-```bash
-# Run tests
-pytest
-
-# Run tests with coverage
-pytest --cov=htb_admin --cov-report=term-missing
-
-# Run specific test file
-pytest tests/test_machines_api.py -v
-```
-
-### Code Quality
-
-```bash
-# Format code
-black src/
-
-# Lint
-ruff check src/
-
-# Type check
-mypy src/
-```
-
----
-
 ## Roadmap
 
 ### Completed ✓
 - [x] Machine management (list, start, stop, reset)
+- [x] Challenge management (list, download, Docker instances, submit)
+- [x] ProLab support (list, progress tracking, flag submission)
 - [x] Hosts file management
 - [x] Virtual host support
-- [x] Wait-for-release with auto-detection
+- [x] Wait-for-release with auto-detection (machines & challenges)
 - [x] User/team information
 - [x] Configuration management
 - [x] Machine filtering (OS, difficulty)
+- [x] Challenge filtering (category, retired status)
 - [x] Pagination for large result sets
 
 ### Planned
@@ -486,6 +739,7 @@ mypy src/
 - [ ] Notification system
 - [ ] Webhook integration
 - [ ] Additional output formats (JSON, YAML)
+- [ ] VPN management integration
 
 ---
 

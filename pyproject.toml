@@ -53,10 +53,10 @@ dev = [
 htb-admin = "htb_admin.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/lowercasenumbers/htb-admin"
-Documentation = "https://github.com/lowercasenumbers/htb-admin#readme"
-Repository = "https://github.com/lowercasenumbers/htb-admin"
-Issues = "https://github.com/lowercasenumbers/htb-admin/issues"
+Homepage = "https://gitlab.com/lowercasenumbers/htb-admin"
+Documentation = "https://gitlab.com/lowercasenumbers/htb-admin#readme"
+Repository = "https://gitlab.com/lowercasenumbers/htb-admin"
+Issues = "https://gitlab.com/lowercasenumbers/htb-admin/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
