@@ -127,12 +127,6 @@ class ReleaseScheduler:
         table.add_column(style="cyan", justify="right")
         table.add_column(style="white")
 
-        # Convert to user's configured timezone for display
-        local_time_str = format_datetime_local(release_time)
-
-        table.add_row("Machine:", f"[bold yellow]{machine_name}[/bold yellow]")
-        table.add_row("Release Time:", f"[yellow]{local_time_str}[/yellow]")
-
         if remaining > 0:
             countdown = self._format_duration(remaining)
             table.add_row("Time Remaining:", f"[bold green]{countdown}[/bold green]")
