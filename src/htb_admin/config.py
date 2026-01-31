@@ -9,6 +9,34 @@ import yaml
 from pydantic import BaseModel, Field
 
 
+def _get_local_timezone() -> str:
+    """Get the system's local IANA timezone name (e.g. 'America/New_York')."""
+    # Check TZ environment variable
+    tz = os.environ.get("TZ", "")
+    if tz:
+        return tz.lstrip(":")
+
+    # Try /etc/timezone (Debian/Ubuntu)
+    try:
+        with open("/etc/timezone") as f:
+            tz = f.read().strip()
+            if tz:
+                return tz
+    except OSError:
+        pass
+
+    # Try resolving /etc/localtime symlink (most Linux/macOS)
+    try:
+        link = os.readlink("/etc/localtime")
+        prefix = "zoneinfo/"
+        if prefix in link:
+            return link.split(prefix, 1)[1]
+    except OSError:
+        pass
+
+    return "UTC"
+
+
 class APIConfig(BaseModel):
     """API configuration."""
 
@@ -46,7 +74,7 @@ class PreferencesConfig(BaseModel):
     """User preferences."""
 
     output_format: str = "table"  # table, json, yaml
-    timezone: str = "UTC"
+    timezone: str = Field(default_factory=_get_local_timezone)
     color_output: bool = True
 
 
