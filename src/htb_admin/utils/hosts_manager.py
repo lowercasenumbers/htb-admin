@@ -109,15 +109,16 @@ class HostsManager:
 
             line_ip = parts[0]
 
+            # Get all hostnames on this line (skip IP and comment)
+            hostnames = []
+            for part in parts[1:]:
+                if part == "#":
+                    break
+                hostnames.append(part)
+
             # Check if this line has our IP
             if line_ip == ip and "# Added by htb-admin" in line:
                 found_ip_line = True
-                # Get all hostnames on this line (skip IP and comment)
-                hostnames = []
-                for part in parts[1:]:
-                    if part == "#":
-                        break
-                    hostnames.append(part)
 
                 # Check if hostname already exists on this line
                 if hostname in hostnames:
@@ -136,13 +137,10 @@ class HostsManager:
                 lines[i] = new_line
                 updated = True
                 break
-            elif hostname in line and not line.strip().startswith("#"):
-                # Hostname exists on a different IP line
-                parts = line.split()
-                if len(parts) >= 2 and parts[0] != ip:
-                    # Remove from old IP and re-add to new IP
-                    self.remove_entry(hostname)
-                    return self.add_entry(ip, hostname)
+            elif hostname in hostnames and line_ip != ip:
+                # Hostname exists on a different IP line - remove and re-add
+                self.remove_entry(hostname)
+                return self.add_entry(ip, hostname)
 
         if not found_ip_line:
             # No existing line with this IP, create new one
