@@ -41,72 +41,20 @@ def _check_vpn_mismatch(
     machine_vpn_server_id: int | None, machine_name: str, client: HTBClient | None = None
 ) -> None:
     """
-    Check if the user's connected VPN matches where the machine is running.
-    Warns if there's a mismatch that could cause issues.
-
-    Args:
-        machine_vpn_server_id: The VPN server ID where the machine is running
-        machine_name: Name of the machine (for display)
-        client: Optional HTBClient for API calls (to determine server product type)
+    Check if the user is connected to a VPN.
+    With dedispawn, machines use dedicated instances so VPN server
+    mismatches are no longer an issue - just verify connectivity.
     """
     if not machine_vpn_server_id:
         return
 
-    try:
-        from htb_admin.utils.vpn_detector import detect_vpn_connection
-
-        vpn_connection = detect_vpn_connection()
-
-        if not vpn_connection.is_connected:
-            return
-
-        # Get the user's VPN product type
-        user_product = vpn_connection.product
-
-        # Try to determine the machine's VPN server product type via API
-        machine_product = None
-        machine_server_name = None
-        if client:
-            try:
-                from htb_admin.api.vpn import VPNAPI
-
-                vpn_api = VPNAPI(client)
-                server, machine_product = vpn_api.get_server_by_id(machine_vpn_server_id)
-                if server:
-                    machine_server_name = server.friendly_name or server.hostname
-            except Exception:
-                pass
-
-        # Only warn if we can confirm there's an actual mismatch
-        if user_product and machine_product and user_product != machine_product:
-            # Normalize product names for comparison
-            user_on_release = user_product in ("release_arena", "competitive")
-            machine_on_release = machine_product in ("release_arena", "competitive")
-
-            if user_on_release and not machine_on_release:
-                server_desc = machine_server_name or f"server {machine_vpn_server_id}"
-                print_warning(
-                    f"You are connected to Release Arena VPN but machine '{machine_name}' "
-                    f"is running on lab VPN ({server_desc})."
-                )
-                print_info("Disconnect from Release Arena and connect to your lab VPN instead.")
-            elif not user_on_release and machine_on_release:
-                server_desc = machine_server_name or f"server {machine_vpn_server_id}"
-                print_warning(
-                    f"You are connected to lab VPN but machine '{machine_name}' "
-                    f"is running on Release Arena ({server_desc})."
-                )
-                print_info("Connect to the Release Arena VPN to access this machine.")
-
-    except Exception:
-        # Don't fail if VPN detection fails
-        pass
+    _check_vpn_connected(machine_name)
 
 
-def _check_release_arena_for_spawn(machine_name: str) -> None:
+def _check_vpn_connected(machine_name: str) -> bool:
     """
-    Check if user is on Release Arena VPN when spawning a lab machine.
-    Warns about potential connectivity issues.
+    Verify VPN connectivity before spawning a machine.
+    Returns True if connected (or detection fails), False if no VPN detected.
     """
     try:
         from htb_admin.utils.vpn_detector import detect_vpn_connection
@@ -114,19 +62,17 @@ def _check_release_arena_for_spawn(machine_name: str) -> None:
         vpn_connection = detect_vpn_connection()
 
         if not vpn_connection.is_connected:
-            return
-
-        # Check if on release arena VPN when spawning a lab machine
-        if vpn_connection.product in ("release_arena", "competitive"):
-            print_warning(
-                f"You are connected to Release Arena VPN. Machine '{machine_name}' "
-                "will spawn on your lab VPN server."
+            print_error(
+                f"No VPN connection detected. You need an active VPN connection "
+                f"to access machine '{machine_name}'."
             )
-            print_info("You may need to disconnect from Release Arena and connect to lab VPN to access it.")
+            return False
 
     except Exception:
-        # Don't fail if VPN detection fails
+        # Don't fail if VPN detection fails - assume connected
         pass
+
+    return True
 
 
 @app.command(name="start")
@@ -136,6 +82,7 @@ def start(
     wait_release: bool = typer.Option(False, "--wait-release", help="Wait for release time and auto-detect upcoming machine"),
     release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
     no_hosts: bool = typer.Option(False, "--no-hosts", help="Don't update hosts file"),
+    no_vpn_check: bool = typer.Option(False, "--no-vpn-check", help="Skip VPN connectivity check"),
     run_hook: str | None = typer.Option(None, "--run-hook", help="Custom hook script to run"),
     daemon: bool = typer.Option(False, "--daemon", help="Run in background"),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for IP"),
@@ -237,18 +184,9 @@ def start(
                         raise typer.Exit(1)
 
                 # Pre-check VPN before countdown so we're ready to spawn instantly
-                _check_release_arena_for_spawn(machine.name)
-                with Progress(
-                    SpinnerColumn(),
-                    TextColumn("[progress.description]{task.description}"),
-                    console=console,
-                ) as progress:
-                    progress.add_task(description="Pre-checking VPN server assignment...", total=None)
-                    try:
-                        machine_api._ensure_vpn_server_for_spawn()
-                    except Exception:
-                        pass  # Non-fatal, will retry at spawn if needed
-                print_success("VPN server verified, ready to spawn on release")
+                if not no_vpn_check and not _check_vpn_connected(machine.name):
+                    raise typer.Exit(1)
+                print_success("VPN verified, ready to spawn on release")
 
                 # Schedule the spawn
                 scheduler = ReleaseScheduler(target_time)
@@ -260,7 +198,8 @@ def start(
 
             if not wait_release:
                 # Only check VPN here for non-release spawns (already done above for release)
-                _check_release_arena_for_spawn(machine.name)
+                if not no_vpn_check and not _check_vpn_connected(machine.name):
+                    raise typer.Exit(1)
 
             # Start machine (with retry logic if we just waited for release)
             # On release day HTB can be slow for several minutes, so retry aggressively
@@ -333,6 +272,8 @@ def start(
             if run_hook:
                 print_info("Custom hooks will be implemented in Phase 3")
 
+    except typer.Exit:
+        raise
     except HTBAuthenticationError:
         print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
         raise typer.Exit(1)

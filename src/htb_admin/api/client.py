@@ -131,9 +131,8 @@ class HTBClient:
 
             except (HTBAuthenticationError, HTBNotFoundError):
                 raise
-            except HTBAPIError:
-                # Already set last_error above for 429/5xx
-                pass
+            except HTBAPIError as e:
+                last_error = e
             except httpx.TimeoutException:
                 last_error = HTBAPIError(f"Request timeout after {self.timeout} seconds")
             except httpx.RequestError as e:

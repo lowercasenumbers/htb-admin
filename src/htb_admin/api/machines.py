@@ -569,39 +569,18 @@ class MachineAPI:
 
     def _ensure_vpn_server_for_spawn(self) -> None:
         """
-        Ensure the assigned VPN server matches the currently connected VPN.
+        Verify VPN connectivity before spawning.
 
-        This detects which VPN server the user is connected to and switches
-        the HTB account's assigned server if needed. This ensures machines
-        spawn on the VPN instance the user is actually connected to.
-
-        Silently does nothing if:
-        - No VPN connection is detected
-        - Unable to determine the connected server
-        - Connected to release arena (uses separate infrastructure)
-        - The API doesn't support server switching
+        With dedispawn, machines use dedicated instances so server
+        switching is no longer needed. This just verifies the user
+        has an active VPN connection.
         """
         try:
-            # Detect the currently connected VPN
             vpn_connection = detect_vpn_connection()
 
-            if not vpn_connection.is_connected or not vpn_connection.hostname:
-                # No VPN connection or can't determine server - skip
-                return
-
-            # Determine the product type from the VPN connection
-            product = vpn_connection.product or "labs"
-
-            # Release arena and competitive use separate infrastructure
-            # The API returns disabled:true for these products, so skip switching
-            if product in ("release_arena", "competitive"):
-                return
-
-            # Use the VPN API to ensure the server matches for labs
-            vpn_api = VPNAPI(self.client)
-            vpn_api.ensure_server_for_hostname(vpn_connection.hostname, "labs")
+            if not vpn_connection.is_connected:
+                import logging
+                logging.getLogger(__name__).debug("No VPN connection detected before spawn")
 
         except Exception:
-            # If anything fails, proceed anyway - the spawn might still work
-            # on whatever server is currently assigned
             pass
