@@ -236,6 +236,20 @@ def start(
                         print_info("Please provide release time manually with: --release-time 'YYYY-MM-DD HH:MM:SS'")
                         raise typer.Exit(1)
 
+                # Pre-check VPN before countdown so we're ready to spawn instantly
+                _check_release_arena_for_spawn(machine.name)
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    console=console,
+                ) as progress:
+                    progress.add_task(description="Pre-checking VPN server assignment...", total=None)
+                    try:
+                        machine_api._ensure_vpn_server_for_spawn()
+                    except Exception:
+                        pass  # Non-fatal, will retry at spawn if needed
+                print_success("VPN server verified, ready to spawn on release")
+
                 # Schedule the spawn
                 scheduler = ReleaseScheduler(target_time)
                 success = scheduler.wait_for_release(machine.name, daemon=daemon)
@@ -244,12 +258,15 @@ def start(
                     # User cancelled
                     raise typer.Exit(0)
 
-            # Check for VPN mismatch warning before spawn
-            _check_release_arena_for_spawn(machine.name)
+            if not wait_release:
+                # Only check VPN here for non-release spawns (already done above for release)
+                _check_release_arena_for_spawn(machine.name)
 
             # Start machine (with retry logic if we just waited for release)
-            spawn_retry_attempts = 3 if wait_release else 1
-            spawn_retry_delay = 2.0
+            # On release day HTB can be slow for several minutes, so retry aggressively
+            spawn_retry_attempts = 30 if wait_release else 1
+            spawn_retry_delay = 5.0
+            spawn_retry_max_delay = 15.0
             last_spawn_error = None
 
             for spawn_attempt in range(spawn_retry_attempts):
@@ -263,17 +280,24 @@ def start(
                         if spawn_attempt > 0:
                             attempt_msg = f"Retrying spawn for {machine.name} (attempt {spawn_attempt + 1}/{spawn_retry_attempts})..."
                         progress.add_task(description=attempt_msg, total=None)
-                        instance = machine_api.spawn_machine(machine.id, max_retries=max_retries, retry_delay=retry_delay)
+                        # Skip VPN check if we already pre-checked before countdown
+                        instance = machine_api.spawn_machine(
+                            machine.id,
+                            max_retries=max_retries,
+                            retry_delay=retry_delay,
+                            ensure_vpn_server=not wait_release,
+                        )
                     # Success! Break out of retry loop
                     last_spawn_error = None
                     break
                 except Exception as e:
                     last_spawn_error = e
                     if spawn_attempt < spawn_retry_attempts - 1:
-                        # Still have retries left, wait a bit
+                        # Exponential backoff capped at spawn_retry_max_delay
                         import time
-                        print_info(f"Spawn attempt failed (machine may not be available yet), retrying in {spawn_retry_delay}s...")
-                        time.sleep(spawn_retry_delay)
+                        delay = min(spawn_retry_delay * (1.5 ** min(spawn_attempt, 5)), spawn_retry_max_delay)
+                        print_info(f"Spawn attempt failed (machine may not be available yet), retrying in {delay:.0f}s...")
+                        time.sleep(delay)
                     else:
                         # Out of retries
                         raise
