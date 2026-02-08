@@ -9,6 +9,7 @@ from htb_admin.api.client import HTBAuthenticationError, HTBClient
 from htb_admin.api.machines import MachineAPI
 from htb_admin.config import load_config
 from htb_admin.utils.formatters import (
+    print_debug,
     print_error,
     print_info,
     print_machine_table,
@@ -56,21 +57,25 @@ def _check_vpn_connected(machine_name: str) -> bool:
     Verify VPN connectivity before spawning a machine.
     Returns True if connected (or detection fails), False if no VPN detected.
     """
+    print_debug(f"Checking VPN connectivity for machine '{machine_name}'...")
     try:
         from htb_admin.utils.vpn_detector import detect_vpn_connection
 
         vpn_connection = detect_vpn_connection()
 
         if not vpn_connection.is_connected:
+            print_debug("VPN check result: NOT connected")
             print_error(
                 f"No VPN connection detected. You need an active VPN connection "
                 f"to access machine '{machine_name}'."
             )
             return False
 
-    except Exception:
+        print_debug(f"VPN check result: connected (interface={getattr(vpn_connection, 'interface', 'unknown')}, ip={getattr(vpn_connection, 'ip', 'unknown')})")
+
+    except Exception as e:
         # Don't fail if VPN detection fails - assume connected
-        pass
+        print_debug(f"VPN detection failed (assuming connected): {e}")
 
     return True
 
@@ -94,6 +99,8 @@ def start(
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
 
     config = load_config()
+    print_debug(f"Config loaded: api_url={config.api.base_url}, timeout={config.api.timeout}, hosts_auto_update={config.hosts.auto_update}")
+    print_debug(f"Parameters: machine_name={machine_name}, wait_release={wait_release}, release_time={release_time}, no_hosts={no_hosts}, no_vpn_check={no_vpn_check}, daemon={daemon}, max_retries={max_retries}, retry_delay={retry_delay}")
 
     # Handle post-start elevation mode (when called with sudo after getting IP)
     if _post_start_ip and _post_start_name:
@@ -120,6 +127,7 @@ def start(
             # Determine which machine to spawn
             if wait_release and not machine_name:
                 # Auto-detect unreleased machine
+                print_debug("Auto-detecting unreleased machine...")
                 with Progress(
                     SpinnerColumn(),
                     TextColumn("[progress.description]{task.description}"),
@@ -133,9 +141,11 @@ def start(
                     print_info("Please specify a machine name or wait until a new machine is announced")
                     raise typer.Exit(1)
 
+                print_debug(f"Machine detected: id={machine.id}, name={machine.name}, release={getattr(machine, 'release', None)}")
                 print_success(f"Detected upcoming release: {machine.name}")
             elif machine_name:
                 # Search for machine by name
+                print_debug(f"Searching for machine by name: '{machine_name}'")
                 with Progress(
                     SpinnerColumn(),
                     TextColumn("[progress.description]{task.description}"),
@@ -151,9 +161,11 @@ def start(
                 raise typer.Exit(1)
 
             if not machine:
+                print_debug(f"Machine search returned no results for '{machine_name}'")
                 print_error(f"Machine '{machine_name}' not found")
                 raise typer.Exit(1)
 
+            print_debug(f"Machine found: id={machine.id}, name={machine.name}, release={getattr(machine, 'release', None)}")
             print_success(f"Found machine: {machine.name}")
 
             # Check if wait-release is needed
@@ -167,16 +179,20 @@ def start(
                 # Determine release time
                 if release_time:
                     # Manual override provided
+                    print_debug(f"Using manual release time override: '{release_time}'")
                     try:
                         target_time = parse_release_time(release_time)
+                        print_debug(f"Parsed release time: {target_time.isoformat()}")
                         print_info(f"Using manual release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
                     except ValueError as e:
                         print_error(str(e))
                         raise typer.Exit(1)
                 else:
                     # Try to get release time from API
+                    print_debug("Extracting release time from machine object...")
                     target_time = get_release_time_from_api(machine)
                     if target_time:
+                        print_debug(f"Release time resolved: {target_time.isoformat()}")
                         print_info(f"Auto-detected release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
                     else:
                         print_error(f"Could not auto-detect release time for '{machine.name}'")
@@ -207,6 +223,7 @@ def start(
             spawn_retry_delay = 5.0
             spawn_retry_max_delay = 15.0
             last_spawn_error = None
+            print_debug(f"Spawn config: attempts={spawn_retry_attempts}, retry_delay={spawn_retry_delay}s, max_delay={spawn_retry_max_delay}s, ensure_vpn_server={not wait_release}")
 
             for spawn_attempt in range(spawn_retry_attempts):
                 try:
@@ -219,6 +236,7 @@ def start(
                         if spawn_attempt > 0:
                             attempt_msg = f"Retrying spawn for {machine.name} (attempt {spawn_attempt + 1}/{spawn_retry_attempts})..."
                         progress.add_task(description=attempt_msg, total=None)
+                        print_debug(f"Spawn attempt {spawn_attempt + 1}/{spawn_retry_attempts} for machine_id={machine.id}")
                         # Skip VPN check if we already pre-checked before countdown
                         instance = machine_api.spawn_machine(
                             machine.id,
@@ -227,14 +245,17 @@ def start(
                             ensure_vpn_server=not wait_release,
                         )
                     # Success! Break out of retry loop
+                    print_debug(f"Spawn succeeded: ip={instance.ip}, machine_id={instance.machine_id}")
                     last_spawn_error = None
                     break
                 except Exception as e:
                     last_spawn_error = e
+                    print_debug(f"Spawn attempt {spawn_attempt + 1} failed: {e}")
                     if spawn_attempt < spawn_retry_attempts - 1:
                         # Exponential backoff capped at spawn_retry_max_delay
                         import time
                         delay = min(spawn_retry_delay * (1.5 ** min(spawn_attempt, 5)), spawn_retry_max_delay)
+                        print_debug(f"Backoff delay: {delay:.1f}s before next attempt")
                         print_info(f"Spawn attempt failed (machine may not be available yet), retrying in {delay:.0f}s...")
                         time.sleep(delay)
                     else:
@@ -249,6 +270,7 @@ def start(
             console.print(f"IP: [yellow]{instance.ip}[/yellow]")
 
             # Update hosts file
+            print_debug(f"Hosts update check: no_hosts={no_hosts}, auto_update={config.hosts.auto_update}, has_root={has_root}")
             if not no_hosts and config.hosts.auto_update:
                 if not has_root:
                     print_info("Elevated privileges required to update hosts file. Re-launching with sudo...")

@@ -8,7 +8,7 @@ from rich.console import Console
 from rich.live import Live
 from rich.table import Table
 
-from htb_admin.utils.formatters import format_datetime_local
+from htb_admin.utils.formatters import format_datetime_local, print_debug
 
 console = Console()
 
@@ -53,6 +53,7 @@ class ReleaseScheduler:
 
         # Check if release time is in the past
         if release_time <= now:
+            print_debug(f"Release time {release_time.isoformat()} is in the past, spawning immediately")
             console.print(
                 "[yellow]Warning:[/yellow] Release time is in the past. Spawning immediately..."
             )
@@ -60,6 +61,7 @@ class ReleaseScheduler:
 
         # Calculate time until release
         time_until_release = (release_time - now).total_seconds()
+        print_debug(f"Time until release: {self._format_duration(time_until_release)} ({time_until_release:.0f}s)")
 
         # Convert to user's configured timezone for display
         local_time_str = format_datetime_local(release_time)
@@ -70,15 +72,19 @@ class ReleaseScheduler:
 
         if daemon:
             # Background mode - just sleep
+            print_debug(f"Daemon mode: sleeping {time_until_release:.0f}s until release")
             console.print(f"[dim]Running in background mode. Waiting {self._format_duration(time_until_release)}...[/dim]")
             time.sleep(time_until_release)
             return True
 
         # Interactive countdown mode
+        print_debug("Starting interactive countdown display")
         try:
             self._show_countdown(machine_name, release_time)
+            print_debug("Release time reached")
             return True
         except KeyboardInterrupt:
+            print_debug("Countdown cancelled by user (KeyboardInterrupt)")
             console.print("\n[yellow]Countdown cancelled by user[/yellow]")
             self._cancelled = True
             return False
@@ -225,6 +231,7 @@ def get_release_time_from_api(machine: "Machine") -> datetime | None:
     # Check for release date field (HTB API typically has this)
     if hasattr(machine, "release") and machine.release:
         release_value = machine.release
+        print_debug(f"Found 'release' field: {release_value} (type={type(release_value).__name__})")
 
         # If it's already a datetime object, return it
         if isinstance(release_value, datetime):
@@ -242,6 +249,7 @@ def get_release_time_from_api(machine: "Machine") -> datetime | None:
     # Check for release_at field
     if hasattr(machine, "release_at") and machine.release_at:
         release_str = machine.release_at
+        print_debug(f"Found 'release_at' field: {release_str}")
         try:
             return parse_release_time(release_str)
         except ValueError:
@@ -249,9 +257,11 @@ def get_release_time_from_api(machine: "Machine") -> datetime | None:
 
     # Check for created_at / published_at as fallback
     if hasattr(machine, "published_at") and machine.published_at:
+        print_debug(f"Falling back to 'published_at' field: {machine.published_at}")
         try:
             return parse_release_time(machine.published_at)
         except ValueError:
             pass
 
+    print_debug("No release time field found on machine object")
     return None

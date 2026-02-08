@@ -52,6 +52,11 @@ def main(
         help="Show version and exit",
         is_eager=True,
     ),
+    debug: bool = typer.Option(
+        False,
+        "--debug",
+        help="Enable verbose debug output for all API calls and steps",
+    ),
 ) -> None:
     """
     HackTheBox Admin - HTB administration and automation tool.
@@ -62,12 +67,22 @@ def main(
         console.print(f"htb-admin version {__version__}")
         raise typer.Exit(0)
 
+    # Enable debug output if requested
+    if debug:
+        import logging
+
+        from htb_admin.utils.formatters import enable_debug
+
+        enable_debug()
+        logging.basicConfig(level=logging.DEBUG, format="%(name)s: %(message)s")
+
     # Check for sudo/root permissions
     from htb_admin.utils.permissions import has_root_permissions
 
     # Store permission status in context for commands to access
     ctx.ensure_object(dict)
     ctx.obj["has_root"] = has_root_permissions()
+    ctx.obj["debug"] = debug
 
     # If no command provided, show help
     if ctx.invoked_subcommand is None:

@@ -15,6 +15,25 @@ from htb_admin.config import load_config
 
 console = Console()
 
+_debug_enabled = False
+
+
+def enable_debug() -> None:
+    """Enable debug output globally."""
+    global _debug_enabled
+    _debug_enabled = True
+
+
+def is_debug_enabled() -> bool:
+    """Check if debug output is enabled."""
+    return _debug_enabled
+
+
+def print_debug(message: str) -> None:
+    """Print debug message. No-op when debug is disabled."""
+    if _debug_enabled:
+        console.print(f"[dim]\\[DEBUG] {message}[/dim]")
+
 
 def html_to_plain_text(html: str) -> str:
     """
