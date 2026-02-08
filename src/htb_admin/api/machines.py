@@ -5,6 +5,7 @@ from datetime import datetime
 from htb_admin.api.client import HTBClient
 from htb_admin.api.vpn import VPNAPI
 from htb_admin.models.machine import Machine, MachineInstance
+from htb_admin.utils.formatters import print_debug
 from htb_admin.utils.vpn_detector import detect_vpn_connection
 
 
@@ -316,13 +317,18 @@ class MachineAPI:
 
         # Ensure the machine spawns on the correct VPN server
         if ensure_vpn_server:
+            print_debug("Checking VPN server before spawn...")
             self._ensure_vpn_server_for_spawn()
+        else:
+            print_debug("Skipping VPN server check (ensure_vpn_server=False)")
 
         # Spawn the machine (only returns a message)
+        print_debug(f"Sending spawn request for machine_id={machine_id}")
         self.client.post("/vm/spawn", json={"machine_id": machine_id})
 
         # Poll for the instance details including IP
         # Machines can take time to spawn, especially non-release arena boxes
+        print_debug(f"Polling for IP assignment (max_retries={max_retries}, retry_delay={retry_delay}s)")
         for attempt in range(max_retries):
             active_machines = self.get_active_machines()
 
@@ -331,8 +337,10 @@ class MachineAPI:
                 if instance.machine_id == machine_id:
                     # Check if we have an IP
                     if instance.ip:
+                        print_debug(f"IP assigned: {instance.ip} (poll attempt {attempt + 1}/{max_retries})")
                         return instance
                     # Found the instance but no IP yet, continue polling
+                    print_debug(f"Machine found in active list but no IP yet (poll attempt {attempt + 1}/{max_retries})")
                     break
 
             # Wait before next retry (except on last attempt)
@@ -340,13 +348,16 @@ class MachineAPI:
                 time.sleep(retry_delay)
 
         # If we get here, we didn't get an IP in time
+        print_debug(f"IP not assigned after {max_retries} attempts, doing final check")
         # Return what we have (might be empty IP)
         active_machines = self.get_active_machines()
         for instance in active_machines:
             if instance.machine_id == machine_id:
+                print_debug(f"Final check: machine found, ip={instance.ip or 'empty'}")
                 return instance
 
         # Fallback if not found in active machines (shouldn't happen)
+        print_debug("Machine not found in active list at all, returning empty instance")
         # Return minimal instance data
         return MachineInstance(
             id=0,
@@ -388,6 +399,7 @@ class MachineAPI:
         Returns:
             List of active instances
         """
+        print_debug("Fetching active machines...")
         data = self.client.get("/machine/active")
         instances = []
 
@@ -452,6 +464,7 @@ class MachineAPI:
 
             instances.append(MachineInstance(**instance_data))
 
+        print_debug(f"Active machines: {len(instances)} instance(s)")
         return instances
 
     def submit_flag(
@@ -529,6 +542,7 @@ class MachineAPI:
 
         for endpoint in unreleased_endpoints:
             try:
+                print_debug(f"Trying endpoint: {endpoint}")
                 data = self.client.get(endpoint)
 
                 # Handle different response formats
@@ -541,6 +555,7 @@ class MachineAPI:
                     machines_data = data["machines"]
                 elif "info" in data:
                     # Single machine in info
+                    print_debug(f"Endpoint {endpoint} returned machine in 'info' key")
                     return Machine(**data["info"])
 
                 if machines_data:
@@ -550,17 +565,21 @@ class MachineAPI:
                             machine = Machine(**item)
                             # Verify it's actually unreleased
                             if not machine.is_released:
+                                print_debug(f"Endpoint {endpoint} returned unreleased machine: id={machine.id}, name={machine.name}")
                                 return machine
 
-            except Exception:
+            except Exception as e:
+                print_debug(f"Endpoint {endpoint} failed: {e}")
                 continue
 
         # Fallback: Search through all machines for unreleased ones
+        print_debug("All unreleased endpoints failed, falling back to full machine list scan")
         try:
             all_machines = self.list_machines(active=True, retired=False)
             for machine in all_machines:
                 # Check if machine has a future release date
                 if machine.release and not machine.is_released:
+                    print_debug(f"Found unreleased machine via fallback: id={machine.id}, name={machine.name}")
                     return machine
         except Exception:
             pass

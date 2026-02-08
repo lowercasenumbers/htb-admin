@@ -4,9 +4,12 @@
 import logging
 import time
 
+import json as json_mod
+
 import httpx
 
 from htb_admin.config import get_api_token, load_config
+from htb_admin.utils.formatters import is_debug_enabled, print_debug
 
 logger = logging.getLogger(__name__)
 
@@ -105,10 +108,34 @@ class HTBClient:
             HTBAPIError: For other API errors
         """
         last_error: Exception | None = None
+        debug = is_debug_enabled()
+
+        # Log request details
+        if debug:
+            full_url = f"{self.base_url}{endpoint}"
+            redacted_token = self.token[:8] + "..." if self.token else "None"
+            print_debug(f"--> {method} {full_url}")
+            print_debug(f"    Headers: Authorization=Bearer {redacted_token}, Content-Type=application/json, User-Agent=htb-admin/0.1.0")
+            if "json" in kwargs:
+                print_debug(f"    Body: {json_mod.dumps(kwargs['json'])}")
+            if "params" in kwargs:
+                print_debug(f"    Params: {kwargs['params']}")
 
         for attempt in range(1 + retries):
             try:
+                request_start = time.monotonic()
                 response = self.client.request(method, endpoint, **kwargs)
+                elapsed = time.monotonic() - request_start
+
+                # Log response
+                if debug:
+                    status_text = f"{response.status_code}"
+                    try:
+                        resp_body = json_mod.dumps(response.json(), default=str)
+                    except Exception:
+                        resp_body = response.text[:500]
+                    print_debug(f"<-- {status_text} ({elapsed:.2f}s)")
+                    print_debug(f"    Response: {resp_body}")
 
                 # Client errors - don't retry
                 if response.status_code == 401:
@@ -135,12 +162,18 @@ class HTBClient:
                 last_error = e
             except httpx.TimeoutException:
                 last_error = HTBAPIError(f"Request timeout after {self.timeout} seconds")
+                if debug:
+                    print_debug(f"<-- TIMEOUT after {self.timeout}s")
             except httpx.RequestError as e:
                 last_error = HTBAPIError(f"Request failed: {str(e)}")
+                if debug:
+                    print_debug(f"<-- CONNECTION ERROR: {str(e)}")
 
             # Retry with backoff if we have attempts left
             if attempt < retries:
                 delay = min(backoff_base * (2 ** attempt), backoff_max)
+                if debug:
+                    print_debug(f"    Retrying {method} {endpoint} (attempt {attempt + 1}/{retries}) in {delay:.1f}s...")
                 logger.debug(
                     "Retrying %s %s (attempt %d/%d) in %.1fs",
                     method, endpoint, attempt + 1, retries, delay,
