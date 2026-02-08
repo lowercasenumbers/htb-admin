@@ -1,9 +1,14 @@
 """HTB API client."""
 
 
+import logging
+import time
+
 import httpx
 
 from htb_admin.config import get_api_token, load_config
+
+logger = logging.getLogger(__name__)
 
 
 class HTBAPIError(Exception):
@@ -72,14 +77,23 @@ class HTBClient:
         self,
         method: str,
         endpoint: str,
+        retries: int = 3,
+        backoff_base: float = 2.0,
+        backoff_max: float = 30.0,
         **kwargs  # type: ignore
     ) -> dict:  # type: ignore
         """
-        Make an API request.
+        Make an API request with automatic retry for transient failures.
+
+        Retries on timeouts, connection errors, and 5xx server errors.
+        Does not retry on 4xx client errors (auth, not found, etc).
 
         Args:
             method: HTTP method
             endpoint: API endpoint
+            retries: Max retry attempts for transient failures (default: 3)
+            backoff_base: Base delay in seconds for exponential backoff (default: 2.0)
+            backoff_max: Maximum backoff delay in seconds (default: 30.0)
             **kwargs: Additional arguments for httpx request
 
         Returns:
@@ -90,26 +104,51 @@ class HTBClient:
             HTBNotFoundError: If resource not found
             HTBAPIError: For other API errors
         """
-        try:
-            response = self.client.request(method, endpoint, **kwargs)
+        last_error: Exception | None = None
 
-            # Handle errors
-            if response.status_code == 401:
-                raise HTBAuthenticationError("Invalid or expired API token")
-            elif response.status_code == 404:
-                raise HTBNotFoundError(f"Resource not found: {endpoint}")
-            elif response.status_code >= 400:
-                raise HTBAPIError(
-                    f"API request failed with status {response.status_code}: "
-                    f"{response.text}"
+        for attempt in range(1 + retries):
+            try:
+                response = self.client.request(method, endpoint, **kwargs)
+
+                # Client errors - don't retry
+                if response.status_code == 401:
+                    raise HTBAuthenticationError("Invalid or expired API token")
+                elif response.status_code == 404:
+                    raise HTBNotFoundError(f"Resource not found: {endpoint}")
+                elif response.status_code == 429 or response.status_code >= 500:
+                    # Rate limited or server error - retry
+                    last_error = HTBAPIError(
+                        f"API request failed with status {response.status_code}: "
+                        f"{response.text}"
+                    )
+                elif response.status_code >= 400:
+                    raise HTBAPIError(
+                        f"API request failed with status {response.status_code}: "
+                        f"{response.text}"
+                    )
+                else:
+                    return response.json()
+
+            except (HTBAuthenticationError, HTBNotFoundError):
+                raise
+            except HTBAPIError:
+                # Already set last_error above for 429/5xx
+                pass
+            except httpx.TimeoutException:
+                last_error = HTBAPIError(f"Request timeout after {self.timeout} seconds")
+            except httpx.RequestError as e:
+                last_error = HTBAPIError(f"Request failed: {str(e)}")
+
+            # Retry with backoff if we have attempts left
+            if attempt < retries:
+                delay = min(backoff_base * (2 ** attempt), backoff_max)
+                logger.debug(
+                    "Retrying %s %s (attempt %d/%d) in %.1fs",
+                    method, endpoint, attempt + 1, retries, delay,
                 )
+                time.sleep(delay)
 
-            return response.json()
-
-        except httpx.TimeoutException:
-            raise HTBAPIError(f"Request timeout after {self.timeout} seconds")
-        except httpx.RequestError as e:
-            raise HTBAPIError(f"Request failed: {str(e)}")
+        raise last_error  # type: ignore[misc]
 
     def get(self, endpoint: str, **kwargs) -> dict:  # type: ignore
         """Make a GET request."""
