@@ -1357,3 +1357,143 @@ def print_challenge_info(challenge: Any) -> None:
         )
 
     console.print()
+
+
+def print_sherlock_table(sherlocks: list[Any]) -> None:
+    """
+    Print sherlocks in a formatted table.
+
+    Args:
+        sherlocks: List of Sherlock objects
+    """
+    table = Table(title="Sherlocks")
+
+    table.add_column("ID", style="cyan", no_wrap=True)
+    table.add_column("Name", style="bold")
+    table.add_column("Category", style="blue")
+    table.add_column("Difficulty", no_wrap=True)
+    table.add_column("Solves", justify="right")
+    table.add_column("Progress", justify="right")
+    table.add_column("Status")
+
+    for sherlock in sherlocks:
+        difficulty_color = get_difficulty_color(sherlock.difficulty)
+        difficulty_text = Text(
+            sherlock.difficulty or "Unknown",
+            style=difficulty_color,
+        )
+
+        # Progress display
+        if sherlock.progress and sherlock.progress > 0:
+            progress_str = f"{sherlock.progress:.0f}%"
+        else:
+            progress_str = "-"
+
+        # Status
+        if sherlock.is_owned:
+            status = Text("Owned", style="green")
+        elif sherlock.is_active:
+            status = Text("Active", style="yellow")
+        else:
+            status = Text("Retired", style="dim")
+
+        table.add_row(
+            str(sherlock.id),
+            sherlock.name,
+            sherlock.category_name or "-",
+            difficulty_text,
+            str(sherlock.solves),
+            progress_str,
+            status,
+        )
+
+    console.print(table)
+
+
+def print_sherlock_info(sherlock: Any, tasks: list[Any] | None = None) -> None:
+    """
+    Print detailed sherlock information with task list.
+
+    Args:
+        sherlock: Sherlock object
+        tasks: List of SherlockTask objects
+    """
+    from rich.panel import Panel
+
+    difficulty_color = get_difficulty_color(sherlock.difficulty)
+
+    # Header
+    console.print(f"\n[bold cyan]═══ {sherlock.name} ═══[/bold cyan]\n")
+
+    # Basic Info Panel
+    info = Table.grid(padding=(0, 2))
+    info.add_column(style="cyan", justify="right")
+    info.add_column()
+
+    info.add_row("ID:", str(sherlock.id))
+    info.add_row("Name:", f"[bold]{sherlock.name}[/bold]")
+    info.add_row("Category:", sherlock.category_name or "-")
+    info.add_row(
+        "Difficulty:",
+        Text(sherlock.difficulty or "Unknown", style=difficulty_color),
+    )
+    info.add_row("Solves:", str(sherlock.solves))
+
+    # Status
+    if sherlock.is_owned:
+        status = "[green]Owned[/green]"
+    elif sherlock.is_active:
+        status = "[yellow]Active[/yellow]"
+    else:
+        status = "[dim]Retired[/dim]"
+    info.add_row("Status:", status)
+
+    # Progress
+    if sherlock.progress and sherlock.progress > 0:
+        info.add_row("Progress:", f"{sherlock.progress:.0f}%")
+
+    if sherlock.rating is not None:
+        info.add_row("Rating:", f"{sherlock.rating:.1f}")
+
+    if sherlock.release_date:
+        release_str = format_datetime_local(sherlock.release_date, "%Y-%m-%d %H:%M %Z")
+        info.add_row("Released:", release_str)
+
+    console.print(Panel(info, title="[bold]Sherlock Info[/bold]", border_style="cyan"))
+
+    # Description Panel
+    if sherlock.description:
+        description = html_to_plain_text(sherlock.description)
+        console.print(
+            Panel(description, title="[bold]Description[/bold]", border_style="cyan")
+        )
+
+    # Tasks Panel
+    if tasks:
+        tasks_table = Table(show_header=True, header_style="bold cyan", border_style="cyan")
+        tasks_table.add_column("ID", style="dim", justify="right")
+        tasks_table.add_column("Question", style="bold")
+        tasks_table.add_column("Format", style="dim")
+        tasks_table.add_column("Status", justify="center")
+
+        completed_count = 0
+        for task in tasks:
+            if task.completed:
+                completed_count += 1
+                task_status = "[green]Completed[/green]"
+                name_style = "green"
+            else:
+                task_status = "[dim]Pending[/dim]"
+                name_style = "white"
+
+            tasks_table.add_row(
+                str(task.id),
+                Text(task.title, style=name_style),
+                task.masked_flag or "-",
+                task_status,
+            )
+
+        title = f"[bold]Tasks ({completed_count}/{len(tasks)} completed)[/bold]"
+        console.print(Panel(tasks_table, title=title, border_style="cyan"))
+
+    console.print()
