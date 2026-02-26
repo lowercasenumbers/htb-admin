@@ -6,7 +6,7 @@ from rich.console import Console
 from htb_admin import __version__
 
 # Import command modules
-from htb_admin.commands import challenge, config_cmd, machine, prolab, team, user
+from htb_admin.commands import challenge, config_cmd, machine, prolab, sherlock, team, user
 
 console = Console()
 
@@ -23,6 +23,7 @@ app = typer.Typer(
 app.add_typer(machine.app, name="machine", help="Machine management commands")
 app.add_typer(challenge.app, name="challenge", help="Challenge management commands")
 app.add_typer(prolab.app, name="prolab", help="ProLab management commands")
+app.add_typer(sherlock.app, name="sherlock", help="Sherlock management commands")
 app.add_typer(user.app, name="user", help="User information commands")
 app.add_typer(team.app, name="team", help="Team information commands")
 app.add_typer(config_cmd.app, name="config", help="Configuration management")
