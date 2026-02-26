@@ -23,6 +23,7 @@ def list_sherlocks(
     category: str | None = typer.Option(None, "--category", "-c", help="Filter by category"),
     retired: bool = typer.Option(False, "--retired", "-r", help="Show retired sherlocks"),
     active: bool = typer.Option(False, "--active", "-a", help="Show active sherlocks (default)"),
+    unreleased: bool = typer.Option(False, "--unreleased", "-u", help="Show only unreleased sherlocks"),
     limit: int | None = typer.Option(None, "--limit", "-l", help="Maximum number to show"),
 ) -> None:
     """List available sherlocks."""
@@ -39,12 +40,17 @@ def list_sherlocks(
                 console=console,
                 transient=True,
             ) as progress:
-                progress.add_task(description="Fetching sherlocks...", total=None)
-                sherlocks = sherlock_api.list_sherlocks(
-                    retired=show_retired,
-                    category=category,
-                    limit=limit,
-                )
+                if unreleased:
+                    progress.add_task(description="Finding unreleased sherlocks...", total=None)
+                    found = sherlock_api.get_unreleased_sherlock()
+                    sherlocks = [found] if found else []
+                else:
+                    progress.add_task(description="Fetching sherlocks...", total=None)
+                    sherlocks = sherlock_api.list_sherlocks(
+                        retired=show_retired,
+                        category=category,
+                        limit=limit,
+                    )
 
             if not sherlocks:
                 print_warning("No sherlocks found")
@@ -145,15 +151,7 @@ def download(
             ) as progress:
                 if wait_release and not sherlock_name:
                     progress.add_task(description="Finding unreleased sherlock...", total=None)
-                    # Search for unreleased sherlock
-                    sherlocks = sherlock_api.list_sherlocks(retired=False)
-                    from datetime import datetime, timezone
-                    now = datetime.now(timezone.utc)
-                    sherlock = None
-                    for s in sherlocks:
-                        if s.release_date and s.release_date.replace(tzinfo=timezone.utc) if s.release_date.tzinfo is None else s.release_date > now:
-                            sherlock = s
-                            break
+                    sherlock = sherlock_api.get_unreleased_sherlock()
                 else:
                     progress.add_task(description="Finding sherlock...", total=None)
                     sherlock = None

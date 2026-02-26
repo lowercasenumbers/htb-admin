@@ -113,7 +113,18 @@ class SherlockAPI:
         Returns:
             Sherlock if found, None otherwise
         """
-        # Method 1: Try search endpoint
+        # Method 1: Try direct name lookup (works for unreleased sherlocks too)
+        try:
+            print_debug(f"Trying direct name lookup: /sherlocks/{name}")
+            data = self.client.get(f"/sherlocks/{name}")
+            if isinstance(data, dict):
+                sherlock_data = data.get("data", data.get("info", data))
+                if isinstance(sherlock_data, dict) and "id" in sherlock_data:
+                    return Sherlock(**sherlock_data)
+        except Exception:
+            pass
+
+        # Method 2: Try search endpoint
         try:
             data = self.client.get(f"/search/fetch?query={name}")
             if "sherlocks" in data:
@@ -126,7 +137,7 @@ class SherlockAPI:
         except Exception:
             pass
 
-        # Method 2: Search through active list
+        # Method 3: Search through active list
         try:
             sherlocks = self.list_sherlocks(retired=False)
             for sherlock in sherlocks:
@@ -135,11 +146,62 @@ class SherlockAPI:
         except Exception:
             pass
 
-        # Method 3: Search through retired list
+        # Method 4: Search through retired list
         try:
             sherlocks = self.list_sherlocks(retired=True)
             for sherlock in sherlocks:
                 if sherlock.name.lower() == name.lower():
+                    return sherlock
+        except Exception:
+            pass
+
+        return None
+
+    def get_unreleased_sherlock(self) -> Sherlock | None:
+        """
+        Get the upcoming unreleased sherlock.
+
+        Tries dedicated API endpoints first, then falls back to
+        filtering active sherlocks by release_date.
+
+        Returns:
+            Sherlock if found, None otherwise
+        """
+        # Try dedicated unreleased endpoints (like machines/challenges have)
+        unreleased_endpoints = [
+            "/sherlock/unreleased",
+            "/sherlock/upcoming",
+            "/sherlocks/unreleased",
+            "/sherlocks/upcoming",
+        ]
+
+        for endpoint in unreleased_endpoints:
+            try:
+                print_debug(f"Trying unreleased endpoint: {endpoint}")
+                data = self.client.get(endpoint)
+                if isinstance(data, dict):
+                    sherlock_data = data.get("data", data.get("info", data))
+                    if isinstance(sherlock_data, dict) and "id" in sherlock_data:
+                        sherlock = Sherlock(**sherlock_data)
+                        if not sherlock.is_released:
+                            return sherlock
+                    elif isinstance(sherlock_data, list):
+                        for item in sherlock_data:
+                            try:
+                                sherlock = Sherlock(**item)
+                                if not sherlock.is_released:
+                                    return sherlock
+                            except Exception:
+                                continue
+            except Exception:
+                continue
+
+        # Fallback: search through active sherlocks by release_date
+        try:
+            print_debug("Falling back to active list scan for unreleased sherlock")
+            sherlocks = self.list_sherlocks(retired=False)
+            for sherlock in sherlocks:
+                if not sherlock.is_released:
                     return sherlock
         except Exception:
             pass
