@@ -246,6 +246,19 @@ def get_release_time_from_api(machine: "Machine") -> datetime | None:
         except ValueError:
             pass
 
+    # Check for release_date field (used by Sherlock model)
+    if hasattr(machine, "release_date") and machine.release_date:
+        release_value = machine.release_date
+        print_debug(f"Found 'release_date' field: {release_value} (type={type(release_value).__name__})")
+        if isinstance(release_value, datetime):
+            if release_value.tzinfo is None:
+                return release_value.replace(tzinfo=timezone.utc)
+            return release_value.astimezone(timezone.utc)
+        try:
+            return parse_release_time(release_value)
+        except ValueError:
+            pass
+
     # Check for release_at field
     if hasattr(machine, "release_at") and machine.release_at:
         release_str = machine.release_at
