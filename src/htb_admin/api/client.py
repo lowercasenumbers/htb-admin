@@ -186,6 +186,30 @@ class HTBClient:
         """Make a GET request."""
         return self._request("GET", endpoint, **kwargs)
 
+    def get_raw(self, endpoint: str) -> bytes:
+        """Make a GET request and return raw bytes (for file downloads)."""
+        debug = is_debug_enabled()
+        if debug:
+            full_url = f"{self.base_url}{endpoint}"
+            redacted_token = self.token[:8] + "..." if self.token else "None"
+            print_debug(f"--> GET {full_url}")
+            print_debug(f"    Headers: Authorization=Bearer {redacted_token}")
+
+        response = self.client.request("GET", endpoint)
+
+        if debug:
+            print_debug(f"<-- {response.status_code} ({len(response.content)} bytes)")
+
+        if response.status_code == 401:
+            raise HTBAuthenticationError("Invalid or expired API token")
+        elif response.status_code == 404:
+            raise HTBNotFoundError(f"Resource not found: {endpoint}")
+        elif response.status_code >= 400:
+            raise HTBAPIError(
+                f"API request failed with status {response.status_code}: {response.text}"
+            )
+        return response.content
+
     def post(self, endpoint: str, **kwargs) -> dict:  # type: ignore
         """Make a POST request."""
         return self._request("POST", endpoint, **kwargs)

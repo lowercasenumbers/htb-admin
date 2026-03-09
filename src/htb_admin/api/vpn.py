@@ -1,5 +1,8 @@
 """VPN API endpoints."""
 
+import os
+import tempfile
+
 from htb_admin.api.client import HTBClient
 from htb_admin.models.vpn import VPNServer
 
@@ -10,6 +13,106 @@ class VPNAPI:
     def __init__(self, client: HTBClient):
         """Initialize VPN API."""
         self.client = client
+
+    def get_prolab_servers(self, prolab_id: int) -> tuple[VPNServer | None, list[VPNServer]]:
+        """
+        Get VPN servers for a specific prolab.
+
+        Args:
+            prolab_id: ProLab ID
+
+        Returns:
+            Tuple of (assigned_server, available_servers)
+        """
+        data = self.client.get(f"/connections/servers/prolab/{prolab_id}")
+
+        assigned_server = None
+        available_servers = []
+
+        if "data" in data:
+            inner_data = data["data"]
+            assigned_data = inner_data.get("assigned")
+            if assigned_data:
+                assigned_server = self._parse_server(assigned_data)
+
+            options = inner_data.get("options", {})
+            if isinstance(options, dict):
+                for region, region_data in options.items():
+                    if isinstance(region_data, dict):
+                        for server_type, type_data in region_data.items():
+                            if isinstance(type_data, dict):
+                                servers_dict = type_data.get("servers", {})
+                                if isinstance(servers_dict, dict):
+                                    for server_id, server_data in servers_dict.items():
+                                        server = self._parse_server(server_data)
+                                        if server:
+                                            available_servers.append(server)
+
+        return assigned_server, available_servers
+
+    def get_connections_overview(self) -> dict:
+        """
+        Get an overview of all current VPN connections and assigned servers.
+
+        Returns:
+            Raw data dict from /connections endpoint
+        """
+        return self.client.get("/connections").get("data", {})
+
+    def get_ovpn_content(self, server_id: int, tcp: bool = False) -> bytes:
+        """
+        Switch to a server and return its OpenVPN configuration as raw bytes.
+
+        Args:
+            server_id: ID of the VPN server
+            tcp: If True, download TCP variant instead of UDP
+
+        Returns:
+            Raw OVPN file bytes
+
+        Raises:
+            HTBAPIError: If download fails
+        """
+        self.switch_server(server_id)
+
+        proto = "1" if tcp else "0"
+        content = self.client.get_raw(f"/access/ovpnfile/{server_id}/{proto}")
+
+        if not content or b"client" not in content[:100]:
+            try:
+                msg = content.decode("utf-8", errors="replace")
+            except Exception:
+                msg = "Unknown error"
+            from htb_admin.api.client import HTBAPIError
+            raise HTBAPIError(f"OVPN download failed: {msg[:200]}")
+
+        return content
+
+    def download_ovpn(self, server_id: int, path: str | None = None, tcp: bool = False) -> str:
+        """
+        Switch to a server and download its OpenVPN configuration file.
+
+        Args:
+            server_id: ID of the VPN server
+            path: File path to save the OVPN file. If None, a temp file is created.
+            tcp: If True, download TCP variant instead of UDP
+
+        Returns:
+            Path to the downloaded OVPN file
+
+        Raises:
+            HTBAPIError: If download fails
+        """
+        content = self.get_ovpn_content(server_id, tcp=tcp)
+
+        if path is None:
+            fd, path = tempfile.mkstemp(suffix=".ovpn")
+            os.close(fd)
+
+        with open(path, "wb") as f:
+            f.write(content)
+
+        return path
 
     def get_lab_servers(self) -> tuple[VPNServer | None, list[VPNServer]]:
         """
