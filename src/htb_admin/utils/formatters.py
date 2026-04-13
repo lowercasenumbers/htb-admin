@@ -1497,3 +1497,85 @@ def print_sherlock_info(sherlock: Any, tasks: list[Any] | None = None) -> None:
         console.print(Panel(tasks_table, title=title, border_style="cyan"))
 
     console.print()
+
+
+def print_vpn_servers_table(
+    servers: list[Any],
+    assigned_id: int | None = None,
+    title: str = "VPN Servers",
+) -> None:
+    """
+    Print a table of VPN servers.
+
+    Args:
+        servers: List of VPNServer objects
+        assigned_id: ID of the currently assigned server (highlighted)
+        title: Table title
+    """
+    table = Table(title=title, show_header=True, header_style="bold cyan")
+    table.add_column("ID", style="dim", width=6)
+    table.add_column("Name", style="white")
+    table.add_column("Location", style="cyan", width=8)
+    table.add_column("Clients", justify="right", width=8)
+    table.add_column("Status", width=12)
+
+    for server in sorted(servers, key=lambda s: (s.location, s.friendly_name)):
+        is_assigned = server.id == assigned_id
+        status = "[green]● assigned[/green]" if is_assigned else "[dim]○ available[/dim]"
+        name_style = "bold green" if is_assigned else "white"
+        table.add_row(
+            str(server.id),
+            Text(server.friendly_name, style=name_style),
+            server.location or "-",
+            str(server.current_clients),
+            status,
+        )
+
+    console.print(table)
+
+
+def print_vpn_overview(connections: dict[str, Any]) -> None:
+    """
+    Print an overview of all current VPN connections.
+
+    Args:
+        connections: Data from /connections endpoint
+    """
+    table = Table(title="VPN Connections Overview", show_header=True, header_style="bold cyan")
+    table.add_column("Product", style="white")
+    table.add_column("Server", style="cyan")
+    table.add_column("Location", width=8)
+    table.add_column("Clients", justify="right", width=8)
+
+    def _add_row(product: str, data: dict) -> None:
+        assigned = data.get("assigned_server")
+        if assigned:
+            table.add_row(
+                product,
+                assigned.get("friendly_name", "-"),
+                assigned.get("location", "-"),
+                str(assigned.get("current_clients", "-")),
+            )
+        else:
+            table.add_row(product, "[dim]none[/dim]", "-", "-")
+
+    # Standard products
+    for key, label in [
+        ("lab", "Labs"),
+        ("starting_point", "Starting Point"),
+        ("fortresses", "Fortresses"),
+        ("release_arena", "Release Arena"),
+        ("endgames", "Endgames"),
+    ]:
+        if key in connections:
+            _add_row(label, connections[key])
+
+    # Pro Labs
+    pro_labs = connections.get("pro_labs", {})
+    for key, data in pro_labs.items():
+        if not isinstance(data, dict) or "pro_lab" not in data:
+            continue
+        lab_name = data["pro_lab"].get("name", key)
+        _add_row(f"ProLab: {lab_name}", data)
+
+    console.print(table)

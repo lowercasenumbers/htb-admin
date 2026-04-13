@@ -119,6 +119,7 @@ class MachineInstance(BaseModel):
     machine_id: int
     machine_name: str
     ip: str
+    is_spawning: bool = False
     expires_at: datetime | None = None
     spawned_at: datetime | None = None
     vpn_server_id: int | None = None

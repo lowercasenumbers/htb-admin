@@ -6,7 +6,7 @@ from rich.console import Console
 from htb_admin import __version__
 
 # Import command modules
-from htb_admin.commands import challenge, config_cmd, machine, prolab, sherlock, team, user
+from htb_admin.commands import challenge, config_cmd, machine, prolab, sherlock, team, user, vpn
 
 console = Console()
 
@@ -27,6 +27,7 @@ app.add_typer(sherlock.app, name="sherlock", help="Sherlock management commands"
 app.add_typer(user.app, name="user", help="User information commands")
 app.add_typer(team.app, name="team", help="Team information commands")
 app.add_typer(config_cmd.app, name="config", help="Configuration management")
+app.add_typer(vpn.app, name="vpn", help="VPN server management and config download")
 
 
 @app.command()

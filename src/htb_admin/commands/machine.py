@@ -91,7 +91,7 @@ def start(
     run_hook: str | None = typer.Option(None, "--run-hook", help="Custom hook script to run"),
     daemon: bool = typer.Option(False, "--daemon", help="Run in background"),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for IP"),
-    retry_delay: float = typer.Option(10.0, "--retry-delay", help="Delay between retries in seconds"),
+    retry_delay: float = typer.Option(3.0, "--retry-delay", help="Delay between retries in seconds"),
     _post_start_ip: str | None = typer.Option(None, "--_post_start_ip", hidden=True, help="Internal: IP from pre-elevation"),
     _post_start_name: str | None = typer.Option(None, "--_post_start_name", hidden=True, help="Internal: machine name from pre-elevation"),
 ) -> None:
@@ -218,9 +218,11 @@ def start(
                     raise typer.Exit(1)
 
             # Start machine (with retry logic if we just waited for release)
-            # On release day HTB can be slow for several minutes, so retry aggressively
+            # On release day HTB can be slow for several minutes, so retry aggressively.
+            # Use a short initial delay on release spawns so we catch the API accepting
+            # the request quickly (mirrors manually "spamming" the command).
             spawn_retry_attempts = 30 if wait_release else 1
-            spawn_retry_delay = 5.0
+            spawn_retry_delay = 1.0 if wait_release else 5.0
             spawn_retry_max_delay = 15.0
             last_spawn_error = None
             print_debug(f"Spawn config: attempts={spawn_retry_attempts}, retry_delay={spawn_retry_delay}s, max_delay={spawn_retry_max_delay}s, ensure_vpn_server={not wait_release}")
@@ -453,7 +455,7 @@ def reset(
     machine_name: str | None = typer.Argument(None, help="Machine name to reset (optional, resets active machine if not specified)"),
     update_hosts: bool = typer.Option(True, "--update-hosts/--no-update-hosts", help="Update hosts file if IP changes"),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for new IP"),
-    retry_delay: float = typer.Option(10.0, "--retry-delay", help="Delay between retries in seconds"),
+    retry_delay: float = typer.Option(3.0, "--retry-delay", help="Delay between retries in seconds"),
     _post_reset_ip: str | None = typer.Option(None, "--_post_reset_ip", hidden=True, help="Internal: IP from pre-elevation"),
     _post_reset_name: str | None = typer.Option(None, "--_post_reset_name", hidden=True, help="Internal: machine name from pre-elevation"),
 ) -> None:
