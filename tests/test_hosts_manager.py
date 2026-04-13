@@ -2,11 +2,9 @@
 
 import os
 import stat
-from pathlib import Path
 
 import pytest
 
-from htb_admin import config as config_module
 from htb_admin.config import Config, HostsConfig
 from htb_admin.utils import hosts_manager as hosts_manager_module
 from htb_admin.utils.hosts_manager import MANAGED_MARKER, HostsManager

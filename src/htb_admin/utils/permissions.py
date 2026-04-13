@@ -55,6 +55,50 @@ def can_modify_hosts_file() -> bool:
         return False
 
 
+def _build_sudo_env() -> dict:
+    """Build an environment dict suitable for sudo -E subprocess calls."""
+    env = os.environ.copy()
+    if "DBUS_SESSION_BUS_ADDRESS" not in env:
+        try:
+            uid = os.getuid()
+            env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path=/run/user/{uid}/bus"
+        except Exception:
+            pass
+    return env
+
+
+def run_elevated(extra_args: list[str]) -> int:
+    """Re-run the current command with extra_args appended, under sudo.
+
+    Unlike elevate_privileges(), this function RETURNS to the caller after
+    the elevated subprocess exits.  Use this when you need to do privileged
+    work (e.g. write /etc/hosts) and then continue in the original process.
+
+    Args:
+        extra_args: Arguments appended to sys.argv for the elevated child.
+
+    Returns:
+        The exit code of the elevated subprocess.
+    """
+    system = platform.system()
+
+    if system in ("Linux", "Darwin"):
+        try:
+            env = _build_sudo_env()
+            cmd = ["sudo", "-E", sys.executable] + sys.argv + extra_args
+            result = subprocess.run(cmd, env=env)
+            return result.returncode
+        except KeyboardInterrupt:
+            return 130
+        except Exception as e:
+            print(f"Failed to elevate privileges: {e}", file=sys.stderr)
+            return 1
+    else:
+        # Windows / unsupported: fall back to full elevation (exits)
+        elevate_privileges()
+        return 0  # unreachable
+
+
 def elevate_privileges() -> None:
     """
     Re-execute the current command with elevated privileges.
@@ -70,30 +114,10 @@ def elevate_privileges() -> None:
     system = platform.system()
 
     if system in ("Linux", "Darwin"):
-        # Re-execute with sudo -E to preserve environment variables
-        # This allows access to the user's keyring and config files
         try:
-            # Use sudo -E to preserve environment, especially HOME and DBUS_SESSION_BUS_ADDRESS
-            # This enables the elevated process to access the user's keyring
-
-            # Build environment dict with critical variables for keyring access
-            env = os.environ.copy()
-
-            # Ensure these are set for keyring access
-            if "DBUS_SESSION_BUS_ADDRESS" not in env:
-                # Try to get the user's D-Bus session address
-                try:
-                    uid = os.getuid()
-                    env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path=/run/user/{uid}/bus"
-                except Exception:
-                    pass
-
+            env = _build_sudo_env()
             cmd = ["sudo", "-E", sys.executable] + sys.argv
-
-            # Execute the elevated command with preserved environment
             result = subprocess.run(cmd, env=env)
-
-            # Exit with the same code as the elevated process
             sys.exit(result.returncode)
 
         except KeyboardInterrupt:

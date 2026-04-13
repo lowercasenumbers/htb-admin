@@ -124,7 +124,7 @@ def start(
         print_warning("--wait-release is deprecated; use --release instead.")
         wait_release = True
 
-    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+    from htb_admin.utils.permissions import has_root_permissions, run_elevated
 
     config = load_config()
     print_debug(
@@ -350,24 +350,14 @@ def start(
             )
             if not no_hosts and config.hosts.auto_update:
                 if not has_root:
-                    # elevate_privileges() calls sys.exit() — run the hook first
-                    if run_hook:
-                        execute_hook(
-                            run_hook,
-                            env_vars=hook_env,
-                            timeout=config.hooks.timeout,
-                            hook_name="--run",
-                        )
-                    print_info(
-                        "Elevated privileges required to update hosts file. Re-launching with sudo..."
-                    )
-                    import sys
-
-                    sys.argv.extend(
+                    # Use run_elevated() so we return here after the hosts write
+                    # (elevate_privileges() would sys.exit and the hook would never run)
+                    print_info("Updating /etc/hosts (requires sudo)...")
+                    rc = run_elevated(
                         ["--_post_start_ip", instance.ip, "--_post_start_name", machine.name]
                     )
-                    elevate_privileges()
-                    return  # unreachable — elevate_privileges exits
+                    if rc != 0:
+                        print_warning("Failed to update hosts file with sudo")
                 else:
                     try:
                         hosts_mgr = HostsManager()
@@ -383,8 +373,8 @@ def start(
                     except Exception as e:
                         print_error(f"Failed to update hosts file: {str(e)}")
 
-            # Run --run hook (fires after hosts update when we have root / no-hosts)
-            if run_hook and (no_hosts or not config.hosts.auto_update or has_root):
+            # Run --run hook — always fires after hosts update attempt
+            if run_hook:
                 execute_hook(
                     run_hook,
                     env_vars=hook_env,
@@ -600,7 +590,7 @@ def reset(
     """Reset a machine instance and update hosts file if IP changes."""
     import time
 
-    from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
+    from htb_admin.utils.permissions import has_root_permissions, run_elevated
 
     # Handle post-reset elevation mode (when called with sudo after getting new IP)
     if _post_reset_ip and _post_reset_name:
@@ -712,20 +702,18 @@ def reset(
 
                         # Update hosts file (this will need elevation if not root)
                         if not has_root_permissions():
-                            print_info("Elevated privileges required. Re-launching with sudo...")
-                            # Pass the new IP to the elevated process
-                            import sys
-
-                            # Add special flags to indicate we're in post-reset update mode
-                            sys.argv.extend(
+                            print_info("Updating /etc/hosts (requires sudo)...")
+                            rc = run_elevated(
                                 ["--_post_reset_ip", new_ip, "--_post_reset_name", display_name]
                             )
-                            elevate_privileges()
-                            return
-
-                        # We have root, update the hosts file
-                        hosts_mgr.add_entry(new_ip, display_name)
-                        print_success(f"Updated hosts file: {new_ip} {display_name.lower()}.htb")
+                            if rc != 0:
+                                print_warning("Failed to update hosts file with sudo")
+                        else:
+                            # We have root, update the hosts file
+                            hosts_mgr.add_entry(new_ip, display_name)
+                            print_success(
+                                f"Updated hosts file: {new_ip} {display_name.lower()}.htb"
+                            )
                     else:
                         print_info(f"{display_name.lower()}.htb not in hosts file, skipping update")
                         print_info(
