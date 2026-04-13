@@ -207,14 +207,14 @@ class MachineAPI:
 
         # Method 2: Try search endpoint
         search_endpoints = [
-            f"/search/fetch?query={name}",
-            f"/search?query={name}",
-            f"/machines/search?query={name}",
+            "/search/fetch",
+            "/search",
+            "/machines/search",
         ]
 
         for endpoint in search_endpoints:
             try:
-                data = self.client.get(endpoint)
+                data = self.client.get(endpoint, params={"query": name})
 
                 # Look for machines in response
                 machines_data = None

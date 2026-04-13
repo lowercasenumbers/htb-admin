@@ -67,15 +67,16 @@ def info(
                         print_info("\nDebug: Attempting direct API calls...")
 
                         # Try direct endpoints
-                        test_endpoints = [
-                            f"/team/info/{team_name_or_id}",
-                            f"/search/fetch?query={team_name_or_id}",
+                        test_endpoints: list[tuple[str, dict | None]] = [
+                            (f"/team/info/{team_name_or_id}", None),
+                            ("/search/fetch", {"query": team_name_or_id}),
                         ]
 
-                        for endpoint in test_endpoints:
+                        for endpoint, params in test_endpoints:
                             try:
-                                console.print(f"\n[cyan]Trying: {endpoint}[/cyan]")
-                                response = client.get(endpoint)
+                                label = endpoint if not params else f"{endpoint}?{params}"
+                                console.print(f"\n[cyan]Trying: {label}[/cyan]")
+                                response = client.get(endpoint, params=params)
                                 console.print(json.dumps(response, indent=2, default=str))
                             except Exception as e:
                                 console.print(f"[red]Error: {str(e)}[/red]")

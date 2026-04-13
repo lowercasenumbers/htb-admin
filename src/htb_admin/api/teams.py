@@ -3,6 +3,7 @@
 
 from htb_admin.api.client import HTBClient
 from htb_admin.models.team import Team, TeamMember
+from htb_admin.utils.formatters import print_debug
 
 
 class TeamAPI:
@@ -70,8 +71,9 @@ class TeamAPI:
             team_dict["user_bloods"] = total_user_bloods
             team_dict["system_bloods"] = total_system_bloods
 
-        except Exception:
+        except Exception as e:
             # If we can't get members, just return basic team info
+            print_debug(f"get_team_by_id: members fetch failed for team {team_id}: {e}")
             team_dict = {**team_data}
             team_dict["members"] = []
             team_dict["member_count"] = 0
@@ -93,12 +95,12 @@ class TeamAPI:
             if team_name.isdigit():
                 try:
                     return self.get_team_by_id(int(team_name))
-                except Exception:
-                    pass
+                except Exception as e:
+                    print_debug(f"search_team: ID lookup failed for {team_name!r}: {e}")
 
             # Method 2: Try the search/fetch endpoint (for team name search)
             try:
-                data = self.client.get(f"/search/fetch?query={team_name}")
+                data = self.client.get("/search/fetch", params={"query": team_name})
 
                 if "teams" in data and len(data["teams"]) > 0:
                     # Find exact match first
@@ -114,8 +116,8 @@ class TeamAPI:
                     team_id = data["teams"][0].get("id")
                     if team_id:
                         return self.get_team_by_id(team_id)
-            except Exception:
-                pass
+            except Exception as e:
+                print_debug(f"search_team: /search/fetch failed for {team_name!r}: {e}")
 
             # Method 3: Try direct team info lookup
             try:
@@ -123,10 +125,11 @@ class TeamAPI:
                 if "info" in data:
                     return Team(**data["info"])
                 return Team(**data)
-            except Exception:
-                pass
+            except Exception as e:
+                print_debug(f"search_team: /team/info/ failed for {team_name!r}: {e}")
 
             return None
 
-        except Exception:
+        except Exception as e:
+            print_debug(f"search_team: outer failure for {team_name!r}: {e}")
             return None

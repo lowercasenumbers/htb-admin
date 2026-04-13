@@ -1,6 +1,7 @@
 """ProLab API endpoints."""
 
 from htb_admin.api.client import HTBClient
+from htb_admin.utils.formatters import print_debug
 from htb_admin.models.prolab import (
     ProLab,
     ProLabChangeLog,
@@ -135,18 +136,18 @@ class ProLabAPI:
                 # Also try identifier match
                 if prolab.identifier and prolab.identifier.lower() == name.lower():
                     return prolab
-        except Exception:
-            pass
+        except Exception as e:
+            print_debug(f"search_prolab: list_prolabs failed for {name!r}: {e}")
 
         # Method 2: Try search endpoint
         search_endpoints = [
-            f"/search/fetch?query={name}",
-            f"/search?query={name}",
+            "/search/fetch",
+            "/search",
         ]
 
         for endpoint in search_endpoints:
             try:
-                data = self.client.get(endpoint)
+                data = self.client.get(endpoint, params={"query": name})
 
                 prolabs_data = None
                 if "prolabs" in data:
@@ -159,7 +160,8 @@ class ProLabAPI:
                         item_name = item.get("name") if isinstance(item, dict) else None
                         if item_name and item_name.lower() == name.lower():
                             return ProLab(**item)
-            except Exception:
+            except Exception as e:
+                print_debug(f"search_prolab: {endpoint} failed for {name!r}: {e}")
                 continue
 
         return None

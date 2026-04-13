@@ -4,6 +4,7 @@ from typing import Any
 
 from htb_admin.api.client import HTBClient
 from htb_admin.models.user import User, UserContent
+from htb_admin.utils.formatters import print_debug
 
 
 class UserAPI:
@@ -68,12 +69,12 @@ class UserAPI:
             if username.isdigit():
                 try:
                     return self.get_user_by_id(int(username))
-                except Exception:
-                    pass
+                except Exception as e:
+                    print_debug(f"search_user: ID lookup failed for {username!r}: {e}")
 
             # Method 2: Try the search/fetch endpoint (for username search)
             try:
-                data = self.client.get(f"/search/fetch?query={username}")
+                data = self.client.get("/search/fetch", params={"query": username})
 
                 if "users" in data and len(data["users"]) > 0:
                     # Find exact match first
@@ -89,8 +90,8 @@ class UserAPI:
                     user_id = data["users"][0].get("id")
                     if user_id:
                         return self.get_user_by_id(user_id)
-            except Exception:
-                pass
+            except Exception as e:
+                print_debug(f"search_user: /search/fetch failed for {username!r}: {e}")
 
             # Method 3: Try direct profile lookup by username
             try:
@@ -98,12 +99,13 @@ class UserAPI:
                 if "profile" in data:
                     return User(**data["profile"])
                 return User(**data)
-            except Exception:
-                pass
+            except Exception as e:
+                print_debug(f"search_user: /user/profile/basic/ failed for {username!r}: {e}")
 
             return None
 
-        except Exception:
+        except Exception as e:
+            print_debug(f"search_user: outer failure for {username!r}: {e}")
             return None
 
     def get_user_content(self, user_id: int) -> UserContent | None:
@@ -121,5 +123,6 @@ class UserAPI:
             if "profile" in data and "content" in data["profile"]:
                 return UserContent(**data["profile"]["content"])
             return None
-        except Exception:
+        except Exception as e:
+            print_debug(f"get_user_content failed for user {user_id}: {e}")
             return None
