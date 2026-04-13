@@ -53,9 +53,8 @@ dmypy.json
 Thumbs.db
 
 # Config (don't commit personal config)
-*.yaml
-*.yml
-!pyproject.toml
+config.yaml
+*.ovpn
 
 # Development planning
 plan.md
