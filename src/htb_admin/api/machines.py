@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from htb_admin.api.client import HTBClient
+from htb_admin.api.client import HTBAPIError, HTBClient
 from htb_admin.models.machine import Machine, MachineInstance
 from htb_admin.utils.formatters import print_debug
 from htb_admin.utils.vpn_detector import detect_vpn_connection
@@ -373,21 +373,28 @@ class MachineAPI:
             if attempt < max_retries - 1:
                 time.sleep(retry_delay)
 
-        # If we get here, we didn't get an IP in time
-        print_debug(f"IP not assigned after {max_retries} attempts, doing final check")
+        # Exhausted all retries — do one final check before giving up
+        total_wait = int(max_retries * retry_delay)
+        print_debug(
+            f"IP not assigned after {max_retries} attempts ({total_wait}s), doing final check"
+        )
         active_machines = self.get_active_machines()
         for instance in active_machines:
             if instance.machine_id == machine_id:
-                print_debug(f"Final check: machine found, ip={instance.ip or 'empty'}")
-                return instance
+                if instance.ip:
+                    print_debug(f"Final check: IP resolved: {instance.ip}")
+                    return instance
+                print_debug("Final check: machine found but still no IP — timed out")
+                raise HTBAPIError(
+                    f"Machine spawned but no IP assigned after {total_wait}s. "
+                    "HTB may be slow — try 'htb-admin machine list --active' in a moment."
+                )
 
-        # Fallback if not found in active machines (shouldn't happen)
-        print_debug("Machine not found in active list at all, returning empty instance")
-        return MachineInstance(
-            id=0,
-            machine_id=machine_id,
-            machine_name="",
-            ip="",
+        # Machine not found in active list at all
+        print_debug("Final check: machine not in active list — spawn may have failed")
+        raise HTBAPIError(
+            f"Machine did not appear in active instances after {total_wait}s. "
+            "The spawn request may have failed — try again."
         )
 
     def stop_machine(self, machine_id: int) -> bool:
