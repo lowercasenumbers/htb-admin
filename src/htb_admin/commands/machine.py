@@ -100,7 +100,13 @@ def start(
     ),
     no_hosts: bool = typer.Option(False, "--no-hosts", help="Don't update hosts file"),
     no_vpn_check: bool = typer.Option(False, "--no-vpn-check", help="Skip VPN connectivity check"),
-    run_hook: str | None = typer.Option(None, "--run-hook", help="Custom hook script to run"),
+    run_hook: str | None = typer.Option(
+        None,
+        "--run",
+        "--run-hook",
+        help="Command to run once the machine IP is ready (e.g. 'rustscan -a $HTB_MACHINE_IP'). "
+        "Sets HTB_MACHINE_IP, HTB_HOSTNAME, HTB_MACHINE_NAME, HTB_MACHINE_OS, HTB_MACHINE_DIFFICULTY.",
+    ),
     daemon: bool = typer.Option(False, "--daemon", help="Run in background"),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for IP"),
     retry_delay: float = typer.Option(
@@ -327,23 +333,41 @@ def start(
             print_success("Machine started successfully!")
             console.print(f"IP: [yellow]{instance.ip}[/yellow]")
 
+            # Build env vars for --run hook
+            from htb_admin.utils.hooks import build_machine_env
+            from htb_admin.utils.hooks import run_hook as execute_hook
+
+            hook_env = build_machine_env(
+                machine_name=machine.name,
+                machine_ip=instance.ip or "",
+                machine_os=str(getattr(machine, "os", "") or ""),
+                machine_difficulty=str(getattr(machine, "difficulty", "") or ""),
+            )
+
             # Update hosts file
             print_debug(
                 f"Hosts update check: no_hosts={no_hosts}, auto_update={config.hosts.auto_update}, has_root={has_root}"
             )
             if not no_hosts and config.hosts.auto_update:
                 if not has_root:
+                    # elevate_privileges() calls sys.exit() — run the hook first
+                    if run_hook:
+                        execute_hook(
+                            run_hook,
+                            env_vars=hook_env,
+                            timeout=config.hooks.timeout,
+                            hook_name="--run",
+                        )
                     print_info(
                         "Elevated privileges required to update hosts file. Re-launching with sudo..."
                     )
-                    # Pass the IP and machine name to the elevated process
                     import sys
 
                     sys.argv.extend(
                         ["--_post_start_ip", instance.ip, "--_post_start_name", machine.name]
                     )
                     elevate_privileges()
-                    return
+                    return  # unreachable — elevate_privileges exits
                 else:
                     try:
                         hosts_mgr = HostsManager()
@@ -359,9 +383,14 @@ def start(
                     except Exception as e:
                         print_error(f"Failed to update hosts file: {str(e)}")
 
-            # Run hook if specified
-            if run_hook:
-                print_info("Custom hooks will be implemented in Phase 3")
+            # Run --run hook (fires after hosts update when we have root / no-hosts)
+            if run_hook and (no_hosts or not config.hosts.auto_update or has_root):
+                execute_hook(
+                    run_hook,
+                    env_vars=hook_env,
+                    timeout=config.hooks.timeout,
+                    hook_name="--run",
+                )
 
     except typer.Exit:
         raise
@@ -515,6 +544,20 @@ def stop(
                 instance = active_machines[0]
                 machine_id = instance.machine_id
                 display_name = instance.machine_name
+
+            # Run pre_stop hook before terminating
+            config = load_config()
+            if config.hooks.enabled and config.hooks.pre_stop:
+                from htb_admin.utils.hooks import build_machine_env
+                from htb_admin.utils.hooks import run_hook as execute_hook
+
+                machine_ip = instance.ip if not machine_name else ""
+                execute_hook(
+                    config.hooks.pre_stop,
+                    env_vars=build_machine_env(display_name, machine_ip),
+                    timeout=config.hooks.timeout,
+                    hook_name="pre_stop hook",
+                )
 
             # Stop machine
             with Progress(
@@ -818,6 +861,21 @@ def submit(
 
             if success:
                 print_success(f"Flag accepted for '{display_name}'!")
+                # Run post_submit hook
+                config = load_config()
+                if config.hooks.enabled and config.hooks.post_submit:
+                    from htb_admin.utils.hooks import build_machine_env
+                    from htb_admin.utils.hooks import run_hook as execute_hook
+
+                    machine_ip = getattr(instance, "ip", "") if not machine_name else ""
+                    hook_env = build_machine_env(display_name, machine_ip)
+                    hook_env["HTB_FLAG"] = flag
+                    execute_hook(
+                        config.hooks.post_submit,
+                        env_vars=hook_env,
+                        timeout=config.hooks.timeout,
+                        hook_name="post_submit hook",
+                    )
             else:
                 print_error("Incorrect flag")
                 raise typer.Exit(1)
