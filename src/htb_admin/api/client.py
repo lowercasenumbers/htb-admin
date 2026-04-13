@@ -3,6 +3,8 @@
 
 import logging
 import time
+from contextlib import contextmanager
+from typing import Iterator
 
 import json as json_mod
 
@@ -209,6 +211,47 @@ class HTBClient:
                 f"API request failed with status {response.status_code}: {response.text}"
             )
         return response.content
+
+    @contextmanager
+    def stream(
+        self,
+        method: str,
+        endpoint: str,
+        timeout: float | None = None,
+        follow_redirects: bool = True,
+    ) -> Iterator[httpx.Response]:
+        """Stream a response from an HTB API endpoint.
+
+        Use for binary downloads. Inherits base_url, auth headers, etc. from
+        the underlying httpx client. Raises the same exceptions as `_request`.
+        """
+        debug = is_debug_enabled()
+        if debug:
+            full_url = f"{self.base_url}{endpoint}"
+            redacted = self.token[:8] + "..." if self.token else "None"
+            print_debug(f"--> {method} {full_url} (stream)")
+            print_debug(f"    Headers: Authorization=Bearer {redacted}")
+
+        request_timeout = timeout if timeout is not None else self.timeout
+
+        with self.client.stream(
+            method,
+            endpoint,
+            timeout=request_timeout,
+            follow_redirects=follow_redirects,
+        ) as response:
+            if debug:
+                print_debug(f"<-- {response.status_code}")
+            if response.status_code == 401:
+                raise HTBAuthenticationError("Invalid or expired API token")
+            elif response.status_code == 404:
+                raise HTBNotFoundError(f"Resource not found: {endpoint}")
+            elif response.status_code >= 400:
+                body = response.read().decode(errors="replace")
+                raise HTBAPIError(
+                    f"API request failed with status {response.status_code}: {body}"
+                )
+            yield response
 
     def post(self, endpoint: str, **kwargs) -> dict:  # type: ignore
         """Make a POST request."""

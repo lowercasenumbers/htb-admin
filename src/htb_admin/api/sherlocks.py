@@ -126,7 +126,7 @@ class SherlockAPI:
 
         # Method 2: Try search endpoint
         try:
-            data = self.client.get(f"/search/fetch?query={name}")
+            data = self.client.get("/search/fetch", params={"query": name})
             if "sherlocks" in data:
                 for item in data["sherlocks"]:
                     item_name = item.get("name", item.get("value", ""))
@@ -274,7 +274,11 @@ class SherlockAPI:
         # Get sherlock info for filename
         sherlock = self.get_sherlock(sherlock_id)
 
-        # Get download link
+        # Ask the API for a download link. The API may return either an HTB-relative
+        # path or a fully-qualified pre-signed URL (e.g. S3). For HTB endpoints we
+        # route through the shared client so auth/debug logging are consistent; for
+        # external pre-signed URLs we use a bare httpx stream (and DON'T leak the
+        # bearer token to a third party).
         data = self.client.get(f"/sherlocks/{sherlock_id}/download_link")
         download_url = None
 
@@ -283,21 +287,46 @@ class SherlockAPI:
             if isinstance(download_url, dict):
                 download_url = download_url.get("url", download_url.get("link"))
 
-        if not download_url:
-            # Fallback: try direct download endpoint
-            download_url = f"{self.client.base_url}/sherlocks/{sherlock_id}/download"
+        # Decide the path we will actually fetch from.
+        external_url: str | None = None
+        if download_url:
+            if download_url.startswith("http://") or download_url.startswith("https://"):
+                # Pre-signed/external — use bare client, no auth header.
+                base_url = str(self.client.base_url).rstrip("/")
+                if download_url.startswith(base_url):
+                    relative_endpoint = download_url[len(base_url):]
+                else:
+                    external_url = download_url
+                    relative_endpoint = None
+            else:
+                # API returned a relative path — use shared client.
+                relative_endpoint = (
+                    download_url if download_url.startswith("/") else f"/{download_url}"
+                )
+        else:
+            # Fallback: try the direct download endpoint
+            relative_endpoint = f"/sherlocks/{sherlock_id}/download"
 
-        print_debug(f"Download URL: {download_url}")
+        print_debug(f"Download URL: {external_url or relative_endpoint}")
 
-        # Download the file
-        with httpx.stream(
-            "GET",
-            download_url,
-            headers={"Authorization": f"Bearer {self.client.token}"},
-            timeout=120.0,
-            follow_redirects=True,
-        ) as response:
-            response.raise_for_status()
+        # Open the stream, either via the shared client or as an external fetch.
+        if external_url:
+            stream_ctx = httpx.stream(
+                "GET",
+                external_url,
+                timeout=120.0,
+                follow_redirects=True,
+            )
+        else:
+            stream_ctx = self.client.stream(
+                "GET",
+                relative_endpoint,
+                timeout=120.0,
+            )
+
+        with stream_ctx as response:
+            if external_url:
+                response.raise_for_status()
 
             # Determine filename from headers or use sherlock name
             content_disposition = response.headers.get("content-disposition", "")
@@ -339,12 +368,12 @@ class SherlockAPI:
             json={"flag": flag},
         )
 
+        # Don't sniff message text — see comment in challenges.submit_flag.
         success = (
             data.get("success", False)
             or data.get("correct", False)
             or data.get("isCorrect", False)
             or data.get("status") in ("success", "correct")
-            or "congratulations" in data.get("message", "").lower()
         )
         message = data.get("message", "Answer submitted")
 

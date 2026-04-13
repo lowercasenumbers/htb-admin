@@ -128,7 +128,7 @@ class ChallengeAPI:
 
         # Method 2: Try search endpoint
         try:
-            data = self.client.get(f"/search/fetch?query={name}")
+            data = self.client.get("/search/fetch", params={"query": name})
             if "challenges" in data:
                 for item in data["challenges"]:
                     item_name = item.get("name", item.get("value", ""))
@@ -186,26 +186,18 @@ class ChallengeAPI:
         Returns:
             Path to downloaded file
         """
-        import httpx
-
         if output_dir is None:
             output_dir = Path.cwd()
 
         # Get challenge info for filename
         challenge = self.get_challenge(challenge_id)
 
-        # Download the file
-        download_url = f"{self.client.base_url}/challenge/download/{challenge_id}"
-
-        with httpx.stream(
+        # Download the file via the shared client (auth, base_url, debug logging)
+        with self.client.stream(
             "GET",
-            download_url,
-            headers={"Authorization": f"Bearer {self.client.token}"},
+            f"/challenge/download/{challenge_id}",
             timeout=60.0,
-            follow_redirects=True,
         ) as response:
-            response.raise_for_status()
-
             # Determine filename from headers or use challenge name
             content_disposition = response.headers.get("content-disposition", "")
             if "filename=" in content_disposition:
@@ -322,13 +314,14 @@ class ChallengeAPI:
             },
         )
 
-        # HTB API may return success in various ways
+        # HTB API may return success in various ways. We deliberately don't
+        # sniff the message text — a localised or differently-worded server
+        # reply could falsely match (or miss) "congratulations".
         success = (
             data.get("success", False)
             or data.get("correct", False)
             or data.get("isCorrect", False)
             or data.get("status") in ("success", "correct")
-            or "congratulations" in data.get("message", "").lower()
         )
         message = data.get("message", "Flag submitted")
 
