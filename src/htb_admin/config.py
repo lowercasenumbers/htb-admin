@@ -133,7 +133,20 @@ def get_config_dir() -> Path:
     if os.name == "nt":  # Windows
         config_dir = Path(os.environ.get("APPDATA", "~")) / "htb-admin"
     else:  # Linux/Mac
-        config_dir = Path.home() / ".config" / "htb-admin"
+        # When running under sudo, use the original user's home so that
+        # the user's config (hooks, preferences, etc.) is found regardless
+        # of whether sudo was invoked with -E or not.
+        sudo_user = os.environ.get("SUDO_USER")
+        if sudo_user and os.geteuid() == 0:
+            try:
+                import pwd
+
+                user_home = Path(pwd.getpwnam(sudo_user).pw_dir)
+            except (KeyError, ImportError):
+                user_home = Path.home()
+        else:
+            user_home = Path.home()
+        config_dir = user_home / ".config" / "htb-admin"
 
     config_dir = config_dir.expanduser()
     config_dir.mkdir(parents=True, exist_ok=True)
