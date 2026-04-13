@@ -4,6 +4,29 @@ All notable changes to htb-admin are documented here.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-04-13
+
+### Added
+- Post-spawn `--run` flag: run a command once after machine starts and hosts are updated
+- Config-based lifecycle hooks: `post_spawn`, `pre_stop`, `post_submit` with `HTB_*` env vars
+- `--output json` flag on all read-only commands for scripting
+- GitLab CI pipeline: ruff, black, pytest on Python 3.10/3.11/3.12
+
+### Fixed
+- Config now loaded from original user's home when running under sudo (hooks and preferences were silently ignored)
+- Spawn timeout now raises with a clear error instead of silently returning an empty IP
+- `machine stop` and `machine submit` no longer crash when a machine name is passed with a hook configured
+- `ChallengeInstance.port` accepts list values from multi-port Docker challenges
+- ZIP Slip protection on challenge and sherlock archive extraction
+- 7z subprocess given a timeout to prevent indefinite hangs
+- `prolab info/progress/reset/submit` no longer silently set the active prolab as a side effect
+- `format_countdown` returns `""` instead of `None` when release time has passed
+- Silent exception swallowing in challenge API replaced with debug logging
+- User-Agent header now tracks the installed version
+
+### Removed
+- Notifications/webhook config stubs (never implemented)
+
 ## [0.1.2] - 2026-04-13
 
 ### Fixed
