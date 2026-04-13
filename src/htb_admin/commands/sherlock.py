@@ -124,22 +124,26 @@ def info(
 
 @app.command(name="download")
 def download(
-    sherlock_name: str | None = typer.Argument(None, help="Sherlock name (optional if --wait-release)"),
+    sherlock_name: str | None = typer.Argument(None, help="Sherlock name (optional if --release)"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Output directory"),
     unzip: bool = typer.Option(False, "--unzip", "-u", help="Extract files after download"),
-    wait_release: bool = typer.Option(False, "--wait-release", help="Wait for release time then download"),
+    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased sherlock and wait for its release time"),
     release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
     daemon: bool = typer.Option(False, "--daemon", "-d", help="Run in background mode"),
 ) -> None:
     """Download sherlock evidence files."""
+    import sys
+    if "--wait-release" in sys.argv:
+        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+
     try:
         with HTBClient() as client:
             sherlock_api = SherlockAPI(client)
 
             if not sherlock_name and not wait_release:
-                print_error("Sherlock name is required unless using --wait-release")
+                print_error("Sherlock name is required unless using --release")
                 print_info("Usage: htb-admin sherlock download <name>")
-                print_info("   Or: htb-admin sherlock download --wait-release")
+                print_info("   Or: htb-admin sherlock download --release")
                 raise typer.Exit(1)
 
             # Find sherlock

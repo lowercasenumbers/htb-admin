@@ -165,7 +165,7 @@ htb-admin machine start <machine-name> \
 - `--no-hosts` - Don't update hosts file
 - `--max-retries` - Max retries to wait for IP (default: 50)
 - `--retry-delay` - Seconds between retries (default: 10)
-- `--wait-release` - Wait for machine release (see [Competitive Mode](#competitive-mode))
+- `--release` - Target the upcoming release: auto-detect the unreleased machine and wait for its release time (see [Competitive Mode](#competitive-mode)). The legacy spelling `--wait-release` is still accepted but deprecated.
 - `--release-time` - Manual release time override
 - `--daemon` - Run in background
 
@@ -378,22 +378,22 @@ Start a challenge Docker instance.
 htb-admin challenge start <challenge-name>
 
 # Wait for challenge release (competitive mode)
-htb-admin challenge start --wait-release
+htb-admin challenge start --release
 
 # Start specific challenge at release time
-htb-admin challenge start <challenge-name> --wait-release
+htb-admin challenge start <challenge-name> --release
 
 # Override release time
 htb-admin challenge start <challenge-name> \
-  --wait-release \
+  --release \
   --release-time "2026-01-30 18:00:00"
 
 # Run in background
-htb-admin challenge start --wait-release --daemon
+htb-admin challenge start --release --daemon
 ```
 
 **Options:**
-- `--wait-release` - Wait for release time (auto-detects upcoming challenge)
+- `--release` - Target the upcoming release: auto-detect the unreleased challenge and wait for its release time. The legacy spelling `--wait-release` is still accepted but deprecated.
 - `--release-time` - Manual release time override
 - `--daemon`, `-d` - Run in background mode
 
@@ -662,7 +662,7 @@ For competitive users who want to start machines exactly at release time.
 
 ```bash
 # Auto-detects everything: machine name, release time, etc.
-sudo htb-admin machine start --wait-release
+sudo htb-admin machine start --release
 ```
 
 This will:
@@ -676,7 +676,7 @@ This will:
 
 ```bash
 # If you know the machine name
-sudo htb-admin machine start <machine-name> --wait-release
+sudo htb-admin machine start <machine-name> --release
 ```
 
 ### Manual Time Override
@@ -684,7 +684,7 @@ sudo htb-admin machine start <machine-name> --wait-release
 ```bash
 # Override release time (if API doesn't have it)
 sudo htb-admin machine start <machine-name> \
-  --wait-release \
+  --release \
   --release-time "2025-11-09 18:00:00"
 ```
 
@@ -692,7 +692,7 @@ sudo htb-admin machine start <machine-name> \
 
 ```bash
 # Run in background (no interactive countdown)
-sudo htb-admin machine start --wait-release --daemon
+sudo htb-admin machine start --release --daemon
 ```
 
 ### Example Output

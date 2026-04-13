@@ -83,8 +83,8 @@ def _check_vpn_connected(machine_name: str) -> bool:
 @app.command(name="start")
 def start(
     ctx: typer.Context,
-    machine_name: str | None = typer.Argument(None, help="Machine name to start (optional if --wait-release is used)"),
-    wait_release: bool = typer.Option(False, "--wait-release", help="Wait for release time and auto-detect upcoming machine"),
+    machine_name: str | None = typer.Argument(None, help="Machine name to start (optional if --release is used)"),
+    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased machine and wait for its release time"),
     release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
     no_hosts: bool = typer.Option(False, "--no-hosts", help="Don't update hosts file"),
     no_vpn_check: bool = typer.Option(False, "--no-vpn-check", help="Skip VPN connectivity check"),
@@ -96,6 +96,10 @@ def start(
     _post_start_name: str | None = typer.Option(None, "--_post_start_name", hidden=True, help="Internal: machine name from pre-elevation"),
 ) -> None:
     """Start a machine instance."""
+    import sys
+    if "--wait-release" in sys.argv:
+        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
 
     config = load_config()
@@ -155,9 +159,9 @@ def start(
                     machine = machine_api.search_machine(machine_name)
             else:
                 # Neither wait_release nor machine_name provided
-                print_error("Machine name is required unless using --wait-release")
+                print_error("Machine name is required unless using --release")
                 print_info("Usage: htb-admin machine start <name>")
-                print_info("   Or: htb-admin machine start --wait-release  (auto-detects upcoming release)")
+                print_info("   Or: htb-admin machine start --release  (auto-detects upcoming release)")
                 raise typer.Exit(1)
 
             if not machine:

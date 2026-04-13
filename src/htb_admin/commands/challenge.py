@@ -194,12 +194,16 @@ def download(
 
 @app.command(name="start")
 def start(
-    challenge_name: str | None = typer.Argument(None, help="Challenge name (optional if --wait-release)"),
-    wait_release: bool = typer.Option(False, "--wait-release", help="Wait for release time"),
+    challenge_name: str | None = typer.Argument(None, help="Challenge name (optional if --release)"),
+    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased challenge and wait for its release time"),
     release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
     daemon: bool = typer.Option(False, "--daemon", "-d", help="Run in background mode"),
 ) -> None:
     """Start a challenge Docker instance."""
+    import sys
+    if "--wait-release" in sys.argv:
+        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+
     try:
         with HTBClient() as client:
             challenge_api = ChallengeAPI(client)
@@ -244,9 +248,9 @@ def start(
                     raise typer.Exit(1)
 
             else:
-                print_error("Challenge name is required unless using --wait-release")
+                print_error("Challenge name is required unless using --release")
                 print_info("Usage: htb-admin challenge start <name>")
-                print_info("   Or: htb-admin challenge start --wait-release")
+                print_info("   Or: htb-admin challenge start --release")
                 raise typer.Exit(1)
 
             print_success(f"Found challenge: {challenge.name}")
