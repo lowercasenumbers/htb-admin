@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class User(BaseModel):
@@ -17,8 +17,8 @@ class User(BaseModel):
     rank_id: int | None = None
     points: int = 0
     user_owns: int = 0
-    system_owns: int = 0
-    root_owns: int = Field(default=0, alias="system_owns")  # Some APIs use root_owns
+    system_owns: int = Field(default=0, validation_alias=AliasChoices("system_owns", "root_owns"))
+    root_owns: int = Field(default=0, validation_alias=AliasChoices("root_owns", "system_owns"))
     team: dict[str, Any] | None = None
     respects: int = 0
     university_name: str | None = None
