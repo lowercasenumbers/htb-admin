@@ -141,8 +141,9 @@ class HostsManager:
           a collision raises PermissionError-style error to surface the conflict.
         """
         ip = _validate_ip(ip)
-        hostname = _validate_hostname(hostname if hostname.endswith(".htb")
-                                      else f"{hostname.lower()}.htb")
+        hostname = _validate_hostname(
+            hostname if hostname.endswith(".htb") else f"{hostname.lower()}.htb"
+        )
 
         lines = self._read_hosts_file()
 
@@ -208,8 +209,9 @@ class HostsManager:
 
         Lines without the htb-admin marker are left untouched.
         """
-        hostname = _validate_hostname(hostname if hostname.endswith(".htb")
-                                      else f"{hostname.lower()}.htb")
+        hostname = _validate_hostname(
+            hostname if hostname.endswith(".htb") else f"{hostname.lower()}.htb"
+        )
 
         lines = self._read_hosts_file()
         new_lines: list[str] = []
@@ -294,8 +296,9 @@ class HostsManager:
 
     def has_entry(self, hostname: str) -> bool:
         """Check if hostname exists as an exact hostname token in the hosts file."""
-        hostname = _validate_hostname(hostname if hostname.endswith(".htb")
-                                      else f"{hostname.lower()}.htb")
+        hostname = _validate_hostname(
+            hostname if hostname.endswith(".htb") else f"{hostname.lower()}.htb"
+        )
 
         for line in self._read_hosts_file():
             _, names = self._line_hostnames(line)

@@ -55,6 +55,7 @@ def list_challenges(
 
             # Import here to avoid circular imports
             from htb_admin.utils.formatters import print_challenge_table
+
             print_challenge_table(challenges)
 
     except HTBAuthenticationError:
@@ -82,7 +83,7 @@ def info(
                 console=console,
                 transient=True,
             ) as progress:
-                progress.add_task(description=f"Fetching challenge info...", total=None)
+                progress.add_task(description="Fetching challenge info...", total=None)
 
                 # Try by ID first if numeric
                 challenge = None
@@ -110,6 +111,7 @@ def info(
 
             # Import here to avoid circular imports
             from htb_admin.utils.formatters import print_challenge_info
+
             print_challenge_info(challenge)
 
     except HTBAuthenticationError:
@@ -184,7 +186,7 @@ def download(
                     transient=True,
                 ) as progress:
                     progress.add_task(description="Extracting files...", total=None)
-                    with zipfile.ZipFile(output_path, 'r') as zf:
+                    with zipfile.ZipFile(output_path, "r") as zf:
                         zf.extractall(extract_dir, pwd=b"hackthebox")
 
                 # Remove ZIP after extraction
@@ -205,15 +207,27 @@ def download(
 
 @app.command(name="start")
 def start(
-    challenge_name: str | None = typer.Argument(None, help="Challenge name (optional if --release)"),
-    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased challenge and wait for its release time"),
-    release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
+    challenge_name: str | None = typer.Argument(
+        None, help="Challenge name (optional if --release)"
+    ),
+    wait_release: bool = typer.Option(
+        False,
+        "--release",
+        "--wait-release",
+        help="Target the upcoming release: auto-detect the unreleased challenge and wait for its release time",
+    ),
+    release_time: str | None = typer.Option(
+        None, "--release-time", help="Manual release time override"
+    ),
     daemon: bool = typer.Option(False, "--daemon", "-d", help="Run in background mode"),
 ) -> None:
     """Start a challenge Docker instance."""
     import sys
+
     if "--wait-release" in sys.argv:
-        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+        print_warning(
+            "--wait-release is deprecated; use --release instead. The old flag will be removed in a future release."
+        )
 
     try:
         with HTBClient() as client:
@@ -330,7 +344,7 @@ def start(
             if last_error:
                 raise last_error
 
-            print_success(f"Challenge instance started!")
+            print_success("Challenge instance started!")
             if instance.connection_string:
                 console.print(f"  [cyan]Connect to:[/cyan] {instance.connection_string}")
             elif instance.ip:
@@ -486,6 +500,7 @@ def categories() -> None:
                 return
 
             from rich.table import Table
+
             table = Table(title="Challenge Categories")
             table.add_column("Name", style="cyan")
             table.add_column("Challenges", style="green", justify="right")

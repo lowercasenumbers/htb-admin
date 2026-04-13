@@ -79,7 +79,11 @@ select = [
     "C4",  # flake8-comprehensions
     "UP",  # pyupgrade
 ]
-ignore = []
+ignore = [
+    "E501",  # line too long — black handles formatting; long lines are pre-existing
+    "B904",  # raise-without-from inside except — pre-existing throughout codebase
+    "B008",  # function call in default argument — intentional pattern with typer.Option()
+]
 
 [tool.mypy]
 python_version = "3.10"

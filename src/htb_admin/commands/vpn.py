@@ -54,7 +54,7 @@ def _ovpn_filename(content: bytes, product_type: str, tcp: bool = False) -> str:
             if len(parts) >= 2:
                 hostname = parts[1]  # edge-us-dante-4.hackthebox.eu
                 if hostname.startswith("edge-"):
-                    slug = hostname.split(".")[0][len("edge-"):]  # us-dante-4
+                    slug = hostname.split(".")[0][len("edge-") :]  # us-dante-4
                     prefix = _PRODUCT_PREFIX.get(product_type, "vpn")
                     tcp_suffix = "-tcp" if tcp else ""
                     return f"{prefix}_{slug}{tcp_suffix}.ovpn"
@@ -96,7 +96,7 @@ def list_servers(
     product: str | None = typer.Argument(
         None,
         help="Product to list servers for: labs, release-arena, or a prolab name. "
-             "Omit to show a connection overview.",
+        "Omit to show a connection overview.",
     ),
 ) -> None:
     """List available VPN servers, or show a connection overview if no product given."""
@@ -184,9 +184,7 @@ def download(
             if server_id is None:
                 # Need to list servers and ask the user to pick
                 if product is None:
-                    product = typer.prompt(
-                        "Product (labs / release-arena / prolab name)"
-                    )
+                    product = typer.prompt("Product (labs / release-arena / prolab name)")
 
                 product_type, prolab_id = _resolve_product(product)
                 _product_resolved = True
@@ -207,7 +205,6 @@ def download(
                     else:
                         assigned, servers = vpn_api.get_prolab_servers(prolab_id)
                         title = f"ProLab VPN Servers — {product.title()}"
-
 
                 if not servers:
                     print_warning("No servers found for this product")

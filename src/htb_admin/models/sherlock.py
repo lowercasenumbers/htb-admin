@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 class Sherlock(BaseModel):
     """Sherlock model representing an HTB Sherlock (DFIR challenge)."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     name: str
@@ -29,23 +29,23 @@ class Sherlock(BaseModel):
     creator_id: int | None = None
     creator_name: str | None = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def normalize_release_date(cls, data: Any) -> Any:
         """Accept both 'release_date' and 'release_at' from the API."""
         if isinstance(data, dict):
-            if 'release_at' in data and not data.get('release_date'):
-                data['release_date'] = data['release_at']
+            if "release_at" in data and not data.get("release_date"):
+                data["release_date"] = data["release_at"]
         return data
 
-    @field_validator('solves', mode='before')
+    @field_validator("solves", mode="before")
     @classmethod
     def convert_none_to_zero(cls, v: Any) -> int:
         if v is None:
             return 0
         return int(v)
 
-    @field_validator('progress', mode='before')
+    @field_validator("progress", mode="before")
     @classmethod
     def convert_none_to_zero_float(cls, v: Any) -> float:
         if v is None:
@@ -70,6 +70,7 @@ class Sherlock(BaseModel):
         if not self.release_date:
             return True  # No release date means already released
         from datetime import datetime, timezone
+
         now = datetime.now(timezone.utc)
         release_time = self.release_date
         if release_time.tzinfo is None:
@@ -80,7 +81,7 @@ class Sherlock(BaseModel):
 class SherlockTask(BaseModel):
     """Sherlock task/question model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     title: str = ""

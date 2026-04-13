@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ProLabFlag(BaseModel):
     """ProLab flag model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     title: str
@@ -20,7 +20,7 @@ class ProLabFlag(BaseModel):
 class ProLabMachine(BaseModel):
     """ProLab machine model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     name: str
@@ -30,7 +30,7 @@ class ProLabMachine(BaseModel):
 class ProLabMilestone(BaseModel):
     """ProLab milestone model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     percent: float = 0
     icon: str | None = None
@@ -49,7 +49,7 @@ class ProLabMilestone(BaseModel):
 class ProLabProgress(BaseModel):
     """ProLab progress model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     ownership: float = 0.0
     ownership_required_for_certification: int = Field(
@@ -61,7 +61,7 @@ class ProLabProgress(BaseModel):
 class ProLabChangeLog(BaseModel):
     """ProLab changelog entry model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     user_id: int | None = None
@@ -75,7 +75,7 @@ class ProLabChangeLog(BaseModel):
 class ProLab(BaseModel):
     """ProLab model representing an HTB ProLab."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     name: str

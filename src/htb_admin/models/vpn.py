@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 class VPNServer(BaseModel):
     """VPN server model representing an HTB VPN server."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     friendly_name: str
@@ -19,7 +19,7 @@ class VPNServer(BaseModel):
 class VPNConnectionInfo(BaseModel):
     """VPN connection information for a product (labs, release_arena, etc.)."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     # The server assigned to the user's account (where machines spawn)
     assigned_server: VPNServer | None = None

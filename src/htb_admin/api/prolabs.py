@@ -1,7 +1,6 @@
 """ProLab API endpoints."""
 
 from htb_admin.api.client import HTBClient
-from htb_admin.utils.formatters import print_debug
 from htb_admin.models.prolab import (
     ProLab,
     ProLabChangeLog,
@@ -10,6 +9,7 @@ from htb_admin.models.prolab import (
     ProLabMilestone,
     ProLabProgress,
 )
+from htb_admin.utils.formatters import print_debug
 
 
 class ProLabAPI:

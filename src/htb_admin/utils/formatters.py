@@ -51,47 +51,47 @@ def html_to_plain_text(html: str) -> str:
     text = html
 
     # Replace common block elements with newlines
-    text = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
-    text = re.sub(r'</p>', '\n\n', text, flags=re.IGNORECASE)
-    text = re.sub(r'</div>', '\n', text, flags=re.IGNORECASE)
-    text = re.sub(r'</h[1-6]>', '\n\n', text, flags=re.IGNORECASE)
-    text = re.sub(r'</li>', '\n', text, flags=re.IGNORECASE)
-    text = re.sub(r'</tr>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</div>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</h[1-6]>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</li>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</tr>", "\n", text, flags=re.IGNORECASE)
 
     # Convert list items to bullet points
-    text = re.sub(r'<li[^>]*>', '  • ', text, flags=re.IGNORECASE)
+    text = re.sub(r"<li[^>]*>", "  • ", text, flags=re.IGNORECASE)
 
     # Convert headers to emphasized text
-    text = re.sub(r'<h[1-6][^>]*>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r"<h[1-6][^>]*>", "\n", text, flags=re.IGNORECASE)
 
     # Handle bold/strong
-    text = re.sub(r'<(b|strong)[^>]*>(.*?)</\1>', r'\2', text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<(b|strong)[^>]*>(.*?)</\1>", r"\2", text, flags=re.IGNORECASE | re.DOTALL)
 
     # Handle emphasis/italic
-    text = re.sub(r'<(i|em)[^>]*>(.*?)</\1>', r'\2', text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<(i|em)[^>]*>(.*?)</\1>", r"\2", text, flags=re.IGNORECASE | re.DOTALL)
 
     # Remove all remaining HTML tags
-    text = re.sub(r'<[^>]+>', '', text)
+    text = re.sub(r"<[^>]+>", "", text)
 
     # Decode common HTML entities
-    text = text.replace('&nbsp;', ' ')
-    text = text.replace('&amp;', '&')
-    text = text.replace('&lt;', '<')
-    text = text.replace('&gt;', '>')
-    text = text.replace('&quot;', '"')
-    text = text.replace('&#39;', "'")
-    text = text.replace('&rsquo;', "'")
-    text = text.replace('&lsquo;', "'")
-    text = text.replace('&rdquo;', '"')
-    text = text.replace('&ldquo;', '"')
-    text = text.replace('&mdash;', '—')
-    text = text.replace('&ndash;', '–')
+    text = text.replace("&nbsp;", " ")
+    text = text.replace("&amp;", "&")
+    text = text.replace("&lt;", "<")
+    text = text.replace("&gt;", ">")
+    text = text.replace("&quot;", '"')
+    text = text.replace("&#39;", "'")
+    text = text.replace("&rsquo;", "'")
+    text = text.replace("&lsquo;", "'")
+    text = text.replace("&rdquo;", '"')
+    text = text.replace("&ldquo;", '"')
+    text = text.replace("&mdash;", "—")
+    text = text.replace("&ndash;", "–")
 
     # Clean up whitespace
-    text = re.sub(r'\r\n', '\n', text)
-    text = re.sub(r'\r', '\n', text)
-    text = re.sub(r'[ \t]+', ' ', text)  # Collapse horizontal whitespace
-    text = re.sub(r'\n{3,}', '\n\n', text)  # Max 2 consecutive newlines
+    text = re.sub(r"\r\n", "\n", text)
+    text = re.sub(r"\r", "\n", text)
+    text = re.sub(r"[ \t]+", " ", text)  # Collapse horizontal whitespace
+    text = re.sub(r"\n{3,}", "\n\n", text)  # Max 2 consecutive newlines
     text = text.strip()
 
     return text
@@ -147,7 +147,7 @@ def format_difficulty_text(difficulty: str | int | None) -> str:
     return difficulty.capitalize()
 
 
-def format_datetime_local(dt: datetime | None, format_str: str = '%Y-%m-%d %H:%M:%S %Z') -> str:
+def format_datetime_local(dt: datetime | None, format_str: str = "%Y-%m-%d %H:%M:%S %Z") -> str:
     """
     Convert UTC datetime to user's local timezone and format it.
 
@@ -178,7 +178,7 @@ def format_datetime_local(dt: datetime | None, format_str: str = '%Y-%m-%d %H:%M
         # Fallback to UTC if timezone conversion fails
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        return dt.strftime(format_str.replace('%Z', 'UTC'))
+        return dt.strftime(format_str.replace("%Z", "UTC"))
 
 
 def format_countdown(release_time: datetime) -> str:
@@ -300,9 +300,13 @@ def print_machine_info(machine: Any, active_instance: Any | None = None) -> None
     console.print(f"\n[bold]Machine: {machine.name}[/bold]")
     console.print(f"ID: {machine.id}")
     console.print(f"OS: [blue]{machine.os}[/blue]")
-    console.print(f"Difficulty: [{difficulty_color}]{format_difficulty_text(machine.difficulty)}[/{difficulty_color}]")
+    console.print(
+        f"Difficulty: [{difficulty_color}]{format_difficulty_text(machine.difficulty)}[/{difficulty_color}]"
+    )
     console.print(f"Points: {machine.points}")
-    console.print(f"Status: {'[green]Active[/green]' if machine.is_active else '[dim]Retired[/dim]'}")
+    console.print(
+        f"Status: {'[green]Active[/green]' if machine.is_active else '[dim]Retired[/dim]'}"
+    )
 
     # Show active instance information if available
     if active_instance:
@@ -360,7 +364,9 @@ def print_machine_info(machine: Any, active_instance: Any | None = None) -> None
     console.print()
 
 
-def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: list[dict] | None = None) -> None:
+def print_machine_detailed(
+    machine: Any, debug: bool = False, recent_activity: list[dict] | None = None
+) -> None:
     """
     Print detailed machine information including bloods and recent activity.
 
@@ -385,9 +391,13 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
     basic_info.add_row("ID:", str(machine.id))
     basic_info.add_row("Name:", f"[bold]{machine.name}[/bold]")
     basic_info.add_row("OS:", f"[blue]{machine.os}[/blue]")
-    basic_info.add_row("Difficulty:", Text(format_difficulty_text(machine.difficulty), style=difficulty_color))
+    basic_info.add_row(
+        "Difficulty:", Text(format_difficulty_text(machine.difficulty), style=difficulty_color)
+    )
     basic_info.add_row("Points:", str(machine.points))
-    basic_info.add_row("Status:", "[green]Active[/green]" if machine.is_active else "[dim]Retired[/dim]")
+    basic_info.add_row(
+        "Status:", "[green]Active[/green]" if machine.is_active else "[dim]Retired[/dim]"
+    )
 
     if machine.ip:
         basic_info.add_row("IP:", f"[yellow]{machine.ip}[/yellow]")
@@ -438,9 +448,7 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
             time_str = format_datetime_local(blood.created_at) if blood.created_at else "N/A"
 
             blood_table.add_row(
-                "[yellow]User Blood[/yellow]",
-                f"[red bold]{username}[/red bold]",
-                time_str
+                "[yellow]User Blood[/yellow]", f"[red bold]{username}[/red bold]", time_str
             )
 
         if machine.root_blood:
@@ -454,12 +462,12 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
             time_str = format_datetime_local(blood.created_at) if blood.created_at else "N/A"
 
             blood_table.add_row(
-                "[red]Root Blood[/red]",
-                f"[red bold]{username}[/red bold]",
-                time_str
+                "[red]Root Blood[/red]", f"[red bold]{username}[/red bold]", time_str
             )
 
-        console.print(Panel(blood_table, title="[bold red]First Bloods 🩸[/bold red]", border_style="red"))
+        console.print(
+            Panel(blood_table, title="[bold red]First Bloods 🩸[/bold red]", border_style="red")
+        )
 
     # Statistics
     stats_info = Table.grid(padding=(0, 2))
@@ -479,7 +487,9 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
     console.print(Panel(stats_info, title="[bold]Statistics[/bold]", border_style="cyan"))
 
     # Your Progress (if authenticated)
-    if hasattr(machine, 'authUserInUserOwns') and (machine.authUserInUserOwns or machine.authUserInRootOwns):
+    if hasattr(machine, "authUserInUserOwns") and (
+        machine.authUserInUserOwns or machine.authUserInRootOwns
+    ):
         progress_info = Table.grid(padding=(0, 2))
         progress_info.add_column(style="cyan", justify="right")
         progress_info.add_column()
@@ -494,10 +504,12 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
         else:
             progress_info.add_row("Root Flag:", "[dim]Not owned[/dim]")
 
-        if hasattr(machine, 'authUserHasReviewed') and machine.authUserHasReviewed:
+        if hasattr(machine, "authUserHasReviewed") and machine.authUserHasReviewed:
             progress_info.add_row("Review:", "[green]✓ Reviewed[/green]")
 
-        console.print(Panel(progress_info, title="[bold]Your Progress[/bold]", border_style="green"))
+        console.print(
+            Panel(progress_info, title="[bold]Your Progress[/bold]", border_style="green")
+        )
 
     # Recent Activity (last 20 submissions in order)
     if recent_activity and len(recent_activity) > 0:
@@ -509,7 +521,9 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
         # Show last 20 entries in order (API returns most recent first)
         for activity in recent_activity[:20]:
             activity_type = activity.get("type", "").lower()
-            blood_type = activity.get("blood_type", "").lower() if activity.get("blood_type") else ""
+            blood_type = (
+                activity.get("blood_type", "").lower() if activity.get("blood_type") else ""
+            )
             username = activity.get("user_name", activity.get("name", "Unknown"))
             date_diff = activity.get("date_diff", "")
             is_blood = activity_type == "blood"
@@ -544,13 +558,11 @@ def print_machine_detailed(machine: Any, debug: bool = False, recent_activity: l
             else:
                 time_display = date_diff
 
-            activity_table.add_row(
-                username_display,
-                flag_display,
-                time_display
-            )
+            activity_table.add_row(username_display, flag_display, time_display)
 
-        console.print(Panel(activity_table, title="[bold]Recent Activity[/bold]", border_style="cyan"))
+        console.print(
+            Panel(activity_table, title="[bold]Recent Activity[/bold]", border_style="cyan")
+        )
 
     console.print()
 
@@ -581,9 +593,9 @@ def print_user_info(user: Any) -> None:
 
     # Subscription type
     subscription_type = "Free"
-    if hasattr(user, 'isDedicatedVip') and user.isDedicatedVip:
+    if hasattr(user, "isDedicatedVip") and user.isDedicatedVip:
         subscription_type = "[green]VIP+[/green]"
-    elif hasattr(user, 'isVip') and user.isVip:
+    elif hasattr(user, "isVip") and user.isVip:
         subscription_type = "[green]VIP[/green]"
 
     basic_info.add_row("Subscription:", subscription_type)
@@ -608,26 +620,34 @@ def print_user_info(user: Any) -> None:
     console.print(Panel(stats_info, title="[bold]Statistics[/bold]", border_style="cyan"))
 
     # Blood Counts Panel (only if user has bloods)
-    if hasattr(user, 'user_bloods') or hasattr(user, 'system_bloods') or hasattr(user, 'challenge_bloods'):
-        total_bloods = (getattr(user, 'user_bloods', 0) +
-                       getattr(user, 'system_bloods', 0) +
-                       getattr(user, 'challenge_bloods', 0))
+    if (
+        hasattr(user, "user_bloods")
+        or hasattr(user, "system_bloods")
+        or hasattr(user, "challenge_bloods")
+    ):
+        total_bloods = (
+            getattr(user, "user_bloods", 0)
+            + getattr(user, "system_bloods", 0)
+            + getattr(user, "challenge_bloods", 0)
+        )
 
         if total_bloods > 0:
             blood_info = Table.grid(padding=(0, 2))
             blood_info.add_column(style="cyan", justify="right")
             blood_info.add_column()
 
-            if getattr(user, 'user_bloods', 0) > 0:
+            if getattr(user, "user_bloods", 0) > 0:
                 blood_info.add_row("User Bloods:", f"[red]{user.user_bloods}[/red]")
-            if getattr(user, 'system_bloods', 0) > 0:
+            if getattr(user, "system_bloods", 0) > 0:
                 blood_info.add_row("System Bloods:", f"[red]{user.system_bloods}[/red]")
-            if getattr(user, 'challenge_bloods', 0) > 0:
+            if getattr(user, "challenge_bloods", 0) > 0:
                 blood_info.add_row("Challenge Bloods:", f"[red]{user.challenge_bloods}[/red]")
 
             blood_info.add_row("Total Bloods:", f"[red bold]{total_bloods}[/red bold]")
 
-            console.print(Panel(blood_info, title="[bold red]First Bloods[/bold red]", border_style="red"))
+            console.print(
+                Panel(blood_info, title="[bold red]First Bloods[/bold red]", border_style="red")
+            )
 
     # Team/Community Panel
     if user.team or user.university_name:
@@ -681,7 +701,13 @@ def print_user_content(content: Any) -> None:
                 str(machine.system_owns),
             )
 
-        console.print(Panel(machines_table, title=f"[bold]Created Machines ({len(content.machines)})[/bold]", border_style="cyan"))
+        console.print(
+            Panel(
+                machines_table,
+                title=f"[bold]Created Machines ({len(content.machines)})[/bold]",
+                border_style="cyan",
+            )
+        )
 
     # Created Challenges
     if content.challenges:
@@ -702,7 +728,13 @@ def print_user_content(content: Any) -> None:
                 str(challenge.solves),
             )
 
-        console.print(Panel(challenges_table, title=f"[bold]Created Challenges ({len(content.challenges)})[/bold]", border_style="cyan"))
+        console.print(
+            Panel(
+                challenges_table,
+                title=f"[bold]Created Challenges ({len(content.challenges)})[/bold]",
+                border_style="cyan",
+            )
+        )
 
     # Created Sherlocks
     if content.sherlocks:
@@ -719,7 +751,13 @@ def print_user_content(content: Any) -> None:
                 f"{sherlock.rating:.1f}" if sherlock.rating else "-",
             )
 
-        console.print(Panel(sherlocks_table, title=f"[bold]Created Sherlocks ({len(content.sherlocks)})[/bold]", border_style="cyan"))
+        console.print(
+            Panel(
+                sherlocks_table,
+                title=f"[bold]Created Sherlocks ({len(content.sherlocks)})[/bold]",
+                border_style="cyan",
+            )
+        )
 
     console.print()
 
@@ -739,8 +777,16 @@ def print_instance_table(instances: list[Any]) -> None:
     table.add_column("Expires", style="red")
 
     for instance in instances:
-        spawned = format_datetime_local(instance.spawned_at, "%Y-%m-%d %H:%M %Z") if instance.spawned_at else "-"
-        expires = format_datetime_local(instance.expires_at, "%Y-%m-%d %H:%M %Z") if instance.expires_at else "-"
+        spawned = (
+            format_datetime_local(instance.spawned_at, "%Y-%m-%d %H:%M %Z")
+            if instance.spawned_at
+            else "-"
+        )
+        expires = (
+            format_datetime_local(instance.expires_at, "%Y-%m-%d %H:%M %Z")
+            if instance.expires_at
+            else "-"
+        )
 
         table.add_row(
             instance.machine_name,
@@ -826,7 +872,9 @@ def print_team_info(team: Any) -> None:
 
     # Description Panel
     if team.description:
-        console.print(Panel(team.description, title="[bold]Description[/bold]", border_style="cyan"))
+        console.print(
+            Panel(team.description, title="[bold]Description[/bold]", border_style="cyan")
+        )
 
     # Statistics Panel
     stats_info = Table.grid(padding=(0, 2))
@@ -859,7 +907,9 @@ def print_team_info(team: Any) -> None:
 
         blood_info.add_row("Total Bloods:", f"[red bold]{total_bloods}[/red bold]")
 
-        console.print(Panel(blood_info, title="[bold red]First Bloods[/bold red]", border_style="red"))
+        console.print(
+            Panel(blood_info, title="[bold red]First Bloods[/bold red]", border_style="red")
+        )
 
     # Members Panel (if available)
     if team.members and len(team.members) > 0:
@@ -1082,16 +1132,16 @@ def print_prolab_info(prolab: Any, debug: bool = False) -> None:
         milestone_table.add_column("Status", justify="center")
 
         for milestone in prolab.progress.milestones:
-            status = "[green]Reached[/green]" if milestone.is_milestone_reached else "[dim]Locked[/dim]"
+            status = (
+                "[green]Reached[/green]" if milestone.is_milestone_reached else "[dim]Locked[/dim]"
+            )
             milestone_table.add_row(
                 f"{milestone.percent:.0f}%",
                 milestone.text or milestone.description or "-",
                 status,
             )
 
-        console.print(
-            Panel(milestone_table, title="[bold]Milestones[/bold]", border_style="cyan")
-        )
+        console.print(Panel(milestone_table, title="[bold]Milestones[/bold]", border_style="cyan"))
 
     # Links Panel
     links_info = []
@@ -1103,9 +1153,7 @@ def print_prolab_info(prolab: Any, debug: bool = False) -> None:
         links_info.append(f"Writeup: {prolab.writeup_link}")
 
     if links_info:
-        console.print(
-            Panel("\n".join(links_info), title="[bold]Links[/bold]", border_style="cyan")
-        )
+        console.print(Panel("\n".join(links_info), title="[bold]Links[/bold]", border_style="cyan"))
 
     # Entry Points Panel
     if prolab.entry_points:
@@ -1120,7 +1168,9 @@ def print_prolab_info(prolab: Any, debug: bool = False) -> None:
     console.print()
 
 
-def print_prolab_progress(prolab: Any, progress: Any, flags: list[Any], debug: bool = False) -> None:
+def print_prolab_progress(
+    prolab: Any, progress: Any, flags: list[Any], debug: bool = False
+) -> None:
     """
     Print detailed prolab progress with flag breakdown.
 
@@ -1179,7 +1229,9 @@ def print_prolab_progress(prolab: Any, progress: Any, flags: list[Any], debug: b
         milestone_table.add_column("Status", justify="center")
 
         for milestone in progress.milestones:
-            status = "[green]Reached[/green]" if milestone.is_milestone_reached else "[dim]Locked[/dim]"
+            status = (
+                "[green]Reached[/green]" if milestone.is_milestone_reached else "[dim]Locked[/dim]"
+            )
             rarity = milestone.rarity or "-"
             milestone_table.add_row(
                 f"{milestone.percent:.0f}%",
@@ -1240,10 +1292,7 @@ def print_challenge_table(challenges: list[Any]) -> None:
 
     for challenge in challenges:
         difficulty_color = get_difficulty_color(challenge.difficulty)
-        difficulty_text = Text(
-            challenge.difficulty or "Unknown",
-            style=difficulty_color
-        )
+        difficulty_text = Text(challenge.difficulty or "Unknown", style=difficulty_color)
 
         if challenge.solved:
             status = Text("Solved", style="green")
@@ -1287,10 +1336,7 @@ def print_challenge_info(challenge: Any) -> None:
 
     info.add_row("ID:", str(challenge.id))
     info.add_row("Category:", challenge.category or "-")
-    info.add_row(
-        "Difficulty:",
-        Text(challenge.difficulty or "Unknown", style=difficulty_color)
-    )
+    info.add_row("Difficulty:", Text(challenge.difficulty or "Unknown", style=difficulty_color))
     info.add_row("Points:", str(challenge.points))
     info.add_row("Solves:", str(challenge.solves))
 
@@ -1338,9 +1384,7 @@ def print_challenge_info(challenge: Any) -> None:
     # Description Panel
     if challenge.description:
         description = html_to_plain_text(challenge.description)
-        console.print(
-            Panel(description, title="[bold]Description[/bold]", border_style="cyan")
-        )
+        console.print(Panel(description, title="[bold]Description[/bold]", border_style="cyan"))
 
     # Active instance info
     if challenge.docker_ip:
@@ -1351,7 +1395,11 @@ def print_challenge_info(challenge: Any) -> None:
         if challenge.docker_ports:
             instance_info.add_row("Port(s):", str(challenge.docker_ports))
         console.print(
-            Panel(instance_info, title="[bold green]Active Instance[/bold green]", border_style="green")
+            Panel(
+                instance_info,
+                title="[bold green]Active Instance[/bold green]",
+                border_style="green",
+            )
         )
 
     console.print()
@@ -1462,9 +1510,7 @@ def print_sherlock_info(sherlock: Any, tasks: list[Any] | None = None) -> None:
     # Description Panel
     if sherlock.description:
         description = html_to_plain_text(sherlock.description)
-        console.print(
-            Panel(description, title="[bold]Description[/bold]", border_style="cyan")
-        )
+        console.print(Panel(description, title="[bold]Description[/bold]", border_style="cyan"))
 
     # Tasks Panel
     if tasks:

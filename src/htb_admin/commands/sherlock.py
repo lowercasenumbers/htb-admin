@@ -24,7 +24,9 @@ def list_sherlocks(
     category: str | None = typer.Option(None, "--category", "-c", help="Filter by category"),
     retired: bool = typer.Option(False, "--retired", "-r", help="Show retired sherlocks"),
     active: bool = typer.Option(False, "--active", "-a", help="Show active sherlocks (default)"),
-    unreleased: bool = typer.Option(False, "--unreleased", "-u", help="Show only unreleased sherlocks"),
+    unreleased: bool = typer.Option(
+        False, "--unreleased", "-u", help="Show only unreleased sherlocks"
+    ),
     limit: int | None = typer.Option(None, "--limit", "-l", help="Maximum number to show"),
     output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
@@ -63,6 +65,7 @@ def list_sherlocks(
                 return
 
             from htb_admin.utils.formatters import print_sherlock_table
+
             print_sherlock_table(sherlocks)
 
     except HTBAuthenticationError:
@@ -123,6 +126,7 @@ def info(
                 return
 
             from htb_admin.utils.formatters import print_sherlock_info
+
             print_sherlock_info(sherlock, tasks)
 
     except HTBAuthenticationError:
@@ -140,14 +144,24 @@ def download(
     sherlock_name: str | None = typer.Argument(None, help="Sherlock name (optional if --release)"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Output directory"),
     unzip: bool = typer.Option(False, "--unzip", "-u", help="Extract files after download"),
-    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased sherlock and wait for its release time"),
-    release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
+    wait_release: bool = typer.Option(
+        False,
+        "--release",
+        "--wait-release",
+        help="Target the upcoming release: auto-detect the unreleased sherlock and wait for its release time",
+    ),
+    release_time: str | None = typer.Option(
+        None, "--release-time", help="Manual release time override"
+    ),
     daemon: bool = typer.Option(False, "--daemon", "-d", help="Run in background mode"),
 ) -> None:
     """Download sherlock evidence files."""
     import sys
+
     if "--wait-release" in sys.argv:
-        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+        print_warning(
+            "--wait-release is deprecated; use --release instead. The old flag will be removed in a future release."
+        )
 
     try:
         with HTBClient() as client:
@@ -203,7 +217,9 @@ def download(
                 else:
                     target_time = get_release_time_from_api(sherlock)
                     if not target_time:
-                        print_warning("Could not determine release time, downloading immediately...")
+                        print_warning(
+                            "Could not determine release time, downloading immediately..."
+                        )
                     else:
                         print_info(f"Release time: {target_time}")
 
@@ -331,11 +347,15 @@ def _extract_zip(zip_path: Path, extract_dir: Path) -> None:
 
     # Try Python zipfile first
     try:
-        with zipfile.ZipFile(zip_path, 'r') as zf:
+        with zipfile.ZipFile(zip_path, "r") as zf:
             # Check if any files use unsupported compression (type 99 = AES)
             for info in zf.infolist():
-                if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED,
-                                               zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+                if info.compress_type not in (
+                    zipfile.ZIP_STORED,
+                    zipfile.ZIP_DEFLATED,
+                    zipfile.ZIP_BZIP2,
+                    zipfile.ZIP_LZMA,
+                ):
                     raise NotImplementedError(f"Unsupported compression type {info.compress_type}")
             zf.extractall(extract_dir)
         return

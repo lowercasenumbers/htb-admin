@@ -40,7 +40,9 @@ def info(
                 console=console,
             ) as progress:
                 if username:
-                    progress.add_task(description=f"Fetching user info for '{username}'...", total=None)
+                    progress.add_task(
+                        description=f"Fetching user info for '{username}'...", total=None
+                    )
 
                     # Try to search for user
                     user_obj = user_api.search_user(username)
@@ -96,5 +98,6 @@ def info(
         print_error(f"Failed to get user info: {str(e)}")
         if debug:
             import traceback
+
             console.print(traceback.format_exc())
         raise typer.Exit(1)

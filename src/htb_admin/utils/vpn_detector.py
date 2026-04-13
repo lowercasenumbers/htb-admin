@@ -166,6 +166,7 @@ def _parse_remote_from_config(config_path: str) -> str | None:
             ]
             try:
                 from htb_admin.config import load_config
+
                 extra = load_config().preferences.vpn_search_paths or []
                 for d in extra:
                     search_paths.append(Path(d).expanduser() / config_path)

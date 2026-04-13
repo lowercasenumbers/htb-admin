@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class Challenge(BaseModel):
     """Challenge model representing an HTB challenge."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     name: str
@@ -51,7 +51,7 @@ class Challenge(BaseModel):
     isActive: bool | None = None
     recommended: int = 0
 
-    @field_validator('has_docker', 'has_download', mode='before')
+    @field_validator("has_docker", "has_download", mode="before")
     @classmethod
     def convert_none_to_false(cls, v: Any) -> bool:
         """Convert None to False for boolean fields."""
@@ -59,7 +59,7 @@ class Challenge(BaseModel):
             return False
         return bool(v)
 
-    @field_validator('recommended', 'points', 'likes', 'dislikes', mode='before')
+    @field_validator("recommended", "points", "likes", "dislikes", mode="before")
     @classmethod
     def convert_none_to_zero(cls, v: Any) -> int:
         """Convert None to 0 for integer fields."""
@@ -87,7 +87,7 @@ class Challenge(BaseModel):
 class ChallengeInstance(BaseModel):
     """Challenge Docker instance model."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int = 0
     challenge_id: int
@@ -116,7 +116,7 @@ class ChallengeInstance(BaseModel):
 class ChallengeCategory(BaseModel):
     """Challenge category model."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str

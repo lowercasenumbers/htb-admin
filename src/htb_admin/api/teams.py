@@ -1,6 +1,5 @@
 """Team API endpoints."""
 
-
 from htb_admin.api.client import HTBClient
 from htb_admin.models.team import Team, TeamMember
 from htb_admin.utils.formatters import print_debug
@@ -59,7 +58,11 @@ class TeamAPI:
                 total_system_bloods += member_data.get("root_bloods_count", 0)
 
             # Extract captain ID from members data or team data
-            captain_id = team_data.get("captain", {}).get("id") if isinstance(team_data.get("captain"), dict) else None
+            captain_id = (
+                team_data.get("captain", {}).get("id")
+                if isinstance(team_data.get("captain"), dict)
+                else None
+            )
 
             # Create team object with aggregated data
             team_dict = {**team_data}

@@ -72,7 +72,9 @@ def _check_vpn_connected(machine_name: str) -> bool:
             )
             return False
 
-        print_debug(f"VPN check result: connected (interface={getattr(vpn_connection, 'interface', 'unknown')}, ip={getattr(vpn_connection, 'ip', 'unknown')})")
+        print_debug(
+            f"VPN check result: connected (interface={getattr(vpn_connection, 'interface', 'unknown')}, ip={getattr(vpn_connection, 'ip', 'unknown')})"
+        )
 
     except Exception as e:
         # Don't fail if VPN detection fails - assume connected
@@ -84,18 +86,32 @@ def _check_vpn_connected(machine_name: str) -> bool:
 @app.command(name="start")
 def start(
     ctx: typer.Context,
-    machine_name: str | None = typer.Argument(None, help="Machine name to start (optional if --release is used)"),
-    wait_release: bool = typer.Option(False, "--release", help="Target the upcoming release: auto-detect the unreleased machine and wait for its release time"),
+    machine_name: str | None = typer.Argument(
+        None, help="Machine name to start (optional if --release is used)"
+    ),
+    wait_release: bool = typer.Option(
+        False,
+        "--release",
+        help="Target the upcoming release: auto-detect the unreleased machine and wait for its release time",
+    ),
     _wait_release_deprecated: bool = typer.Option(False, "--wait-release", hidden=True, help=""),
-    release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
+    release_time: str | None = typer.Option(
+        None, "--release-time", help="Manual release time override"
+    ),
     no_hosts: bool = typer.Option(False, "--no-hosts", help="Don't update hosts file"),
     no_vpn_check: bool = typer.Option(False, "--no-vpn-check", help="Skip VPN connectivity check"),
     run_hook: str | None = typer.Option(None, "--run-hook", help="Custom hook script to run"),
     daemon: bool = typer.Option(False, "--daemon", help="Run in background"),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for IP"),
-    retry_delay: float = typer.Option(3.0, "--retry-delay", help="Delay between retries in seconds"),
-    _post_start_ip: str | None = typer.Option(None, "--_post_start_ip", hidden=True, help="Internal: IP from pre-elevation"),
-    _post_start_name: str | None = typer.Option(None, "--_post_start_name", hidden=True, help="Internal: machine name from pre-elevation"),
+    retry_delay: float = typer.Option(
+        3.0, "--retry-delay", help="Delay between retries in seconds"
+    ),
+    _post_start_ip: str | None = typer.Option(
+        None, "--_post_start_ip", hidden=True, help="Internal: IP from pre-elevation"
+    ),
+    _post_start_name: str | None = typer.Option(
+        None, "--_post_start_name", hidden=True, help="Internal: machine name from pre-elevation"
+    ),
 ) -> None:
     """Start a machine instance."""
     if _wait_release_deprecated:
@@ -105,8 +121,12 @@ def start(
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
 
     config = load_config()
-    print_debug(f"Config loaded: api_url={config.api.base_url}, timeout={config.api.timeout}, hosts_auto_update={config.hosts.auto_update}")
-    print_debug(f"Parameters: machine_name={machine_name}, wait_release={wait_release}, release_time={release_time}, no_hosts={no_hosts}, no_vpn_check={no_vpn_check}, daemon={daemon}, max_retries={max_retries}, retry_delay={retry_delay}")
+    print_debug(
+        f"Config loaded: api_url={config.api.base_url}, timeout={config.api.timeout}, hosts_auto_update={config.hosts.auto_update}"
+    )
+    print_debug(
+        f"Parameters: machine_name={machine_name}, wait_release={wait_release}, release_time={release_time}, no_hosts={no_hosts}, no_vpn_check={no_vpn_check}, daemon={daemon}, max_retries={max_retries}, retry_delay={retry_delay}"
+    )
 
     # Handle post-start elevation mode (when called with sudo after getting IP)
     if _post_start_ip and _post_start_name:
@@ -139,15 +159,21 @@ def start(
                     TextColumn("[progress.description]{task.description}"),
                     console=console,
                 ) as progress:
-                    progress.add_task(description="Detecting upcoming machine release...", total=None)
+                    progress.add_task(
+                        description="Detecting upcoming machine release...", total=None
+                    )
                     machine = machine_api.get_unreleased_machine()
 
                 if not machine:
                     print_error("No upcoming machine release found")
-                    print_info("Please specify a machine name or wait until a new machine is announced")
+                    print_info(
+                        "Please specify a machine name or wait until a new machine is announced"
+                    )
                     raise typer.Exit(1)
 
-                print_debug(f"Machine detected: id={machine.id}, name={machine.name}, release={getattr(machine, 'release', None)}")
+                print_debug(
+                    f"Machine detected: id={machine.id}, name={machine.name}, release={getattr(machine, 'release', None)}"
+                )
                 print_success(f"Detected upcoming release: {machine.name}")
             elif machine_name:
                 # Search for machine by name
@@ -157,13 +183,17 @@ def start(
                     TextColumn("[progress.description]{task.description}"),
                     console=console,
                 ) as progress:
-                    progress.add_task(description=f"Searching for machine '{machine_name}'...", total=None)
+                    progress.add_task(
+                        description=f"Searching for machine '{machine_name}'...", total=None
+                    )
                     machine = machine_api.search_machine(machine_name)
             else:
                 # Neither wait_release nor machine_name provided
                 print_error("Machine name is required unless using --release")
                 print_info("Usage: htb-admin machine start <name>")
-                print_info("   Or: htb-admin machine start --release  (auto-detects upcoming release)")
+                print_info(
+                    "   Or: htb-admin machine start --release  (auto-detects upcoming release)"
+                )
                 raise typer.Exit(1)
 
             if not machine:
@@ -171,7 +201,9 @@ def start(
                 print_error(f"Machine '{machine_name}' not found")
                 raise typer.Exit(1)
 
-            print_debug(f"Machine found: id={machine.id}, name={machine.name}, release={getattr(machine, 'release', None)}")
+            print_debug(
+                f"Machine found: id={machine.id}, name={machine.name}, release={getattr(machine, 'release', None)}"
+            )
             print_success(f"Found machine: {machine.name}")
 
             # Check if wait-release is needed
@@ -189,7 +221,9 @@ def start(
                     try:
                         target_time = parse_release_time(release_time)
                         print_debug(f"Parsed release time: {target_time.isoformat()}")
-                        print_info(f"Using manual release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+                        print_info(
+                            f"Using manual release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}"
+                        )
                     except ValueError as e:
                         print_error(str(e))
                         raise typer.Exit(1)
@@ -199,10 +233,14 @@ def start(
                     target_time = get_release_time_from_api(machine)
                     if target_time:
                         print_debug(f"Release time resolved: {target_time.isoformat()}")
-                        print_info(f"Auto-detected release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+                        print_info(
+                            f"Auto-detected release time: {target_time.strftime('%Y-%m-%d %H:%M:%S UTC')}"
+                        )
                     else:
                         print_error(f"Could not auto-detect release time for '{machine.name}'")
-                        print_info("Please provide release time manually with: --release-time 'YYYY-MM-DD HH:MM:SS'")
+                        print_info(
+                            "Please provide release time manually with: --release-time 'YYYY-MM-DD HH:MM:SS'"
+                        )
                         raise typer.Exit(1)
 
                 # Pre-check VPN before countdown so we're ready to spawn instantly
@@ -231,7 +269,9 @@ def start(
             spawn_retry_delay = 1.0 if wait_release else 5.0
             spawn_retry_max_delay = 15.0
             last_spawn_error = None
-            print_debug(f"Spawn config: attempts={spawn_retry_attempts}, retry_delay={spawn_retry_delay}s, max_delay={spawn_retry_max_delay}s, ensure_vpn_server={not wait_release}")
+            print_debug(
+                f"Spawn config: attempts={spawn_retry_attempts}, retry_delay={spawn_retry_delay}s, max_delay={spawn_retry_max_delay}s, ensure_vpn_server={not wait_release}"
+            )
 
             for spawn_attempt in range(spawn_retry_attempts):
                 try:
@@ -244,7 +284,9 @@ def start(
                         if spawn_attempt > 0:
                             attempt_msg = f"Retrying spawn for {machine.name} (attempt {spawn_attempt + 1}/{spawn_retry_attempts})..."
                         progress.add_task(description=attempt_msg, total=None)
-                        print_debug(f"Spawn attempt {spawn_attempt + 1}/{spawn_retry_attempts} for machine_id={machine.id}")
+                        print_debug(
+                            f"Spawn attempt {spawn_attempt + 1}/{spawn_retry_attempts} for machine_id={machine.id}"
+                        )
                         # Skip VPN check if we already pre-checked before countdown
                         instance = machine_api.spawn_machine(
                             machine.id,
@@ -253,7 +295,9 @@ def start(
                             ensure_vpn_server=not wait_release,
                         )
                     # Success! Break out of retry loop
-                    print_debug(f"Spawn succeeded: ip={instance.ip}, machine_id={instance.machine_id}")
+                    print_debug(
+                        f"Spawn succeeded: ip={instance.ip}, machine_id={instance.machine_id}"
+                    )
                     last_spawn_error = None
                     break
                 except Exception as e:
@@ -262,9 +306,15 @@ def start(
                     if spawn_attempt < spawn_retry_attempts - 1:
                         # Exponential backoff capped at spawn_retry_max_delay
                         import time
-                        delay = min(spawn_retry_delay * (1.5 ** min(spawn_attempt, 5)), spawn_retry_max_delay)
+
+                        delay = min(
+                            spawn_retry_delay * (1.5 ** min(spawn_attempt, 5)),
+                            spawn_retry_max_delay,
+                        )
                         print_debug(f"Backoff delay: {delay:.1f}s before next attempt")
-                        print_info(f"Spawn attempt failed (machine may not be available yet), retrying in {delay:.0f}s...")
+                        print_info(
+                            f"Spawn attempt failed (machine may not be available yet), retrying in {delay:.0f}s..."
+                        )
                         time.sleep(delay)
                     else:
                         # Out of retries
@@ -278,23 +328,34 @@ def start(
             console.print(f"IP: [yellow]{instance.ip}[/yellow]")
 
             # Update hosts file
-            print_debug(f"Hosts update check: no_hosts={no_hosts}, auto_update={config.hosts.auto_update}, has_root={has_root}")
+            print_debug(
+                f"Hosts update check: no_hosts={no_hosts}, auto_update={config.hosts.auto_update}, has_root={has_root}"
+            )
             if not no_hosts and config.hosts.auto_update:
                 if not has_root:
-                    print_info("Elevated privileges required to update hosts file. Re-launching with sudo...")
+                    print_info(
+                        "Elevated privileges required to update hosts file. Re-launching with sudo..."
+                    )
                     # Pass the IP and machine name to the elevated process
                     import sys
-                    sys.argv.extend(["--_post_start_ip", instance.ip, "--_post_start_name", machine.name])
+
+                    sys.argv.extend(
+                        ["--_post_start_ip", instance.ip, "--_post_start_name", machine.name]
+                    )
                     elevate_privileges()
                     return
                 else:
                     try:
                         hosts_mgr = HostsManager()
                         hosts_mgr.add_entry(instance.ip, machine.name)
-                        print_success(f"Added to hosts file: {instance.ip} {machine.name.lower()}.htb")
+                        print_success(
+                            f"Added to hosts file: {instance.ip} {machine.name.lower()}.htb"
+                        )
                     except PermissionError:
                         print_warning("Failed to update hosts file (permission denied)")
-                        print_info(f"Run manually: sudo htb-admin machine hosts add {machine.name.lower()}")
+                        print_info(
+                            f"Run manually: sudo htb-admin machine hosts add {machine.name.lower()}"
+                        )
                     except Exception as e:
                         print_error(f"Failed to update hosts file: {str(e)}")
 
@@ -316,9 +377,16 @@ def start(
 def list_machines(
     active: bool = typer.Option(None, "--active/--no-active", help="Include active machines"),
     retired: bool = typer.Option(False, "--retired", help="Include retired machines"),
-    limit: int = typer.Option(None, "--limit", "-n", help="Maximum number of machines to show (default: 20 for retired, all for active)"),
+    limit: int = typer.Option(
+        None,
+        "--limit",
+        "-n",
+        help="Maximum number of machines to show (default: 20 for retired, all for active)",
+    ),
     os: str = typer.Option(None, "--os", help="Filter by operating system (Linux, Windows)"),
-    difficulty: str = typer.Option(None, "--difficulty", "-d", help="Filter by difficulty (Easy, Medium, Hard, Insane)"),
+    difficulty: str = typer.Option(
+        None, "--difficulty", "-d", help="Filter by difficulty (Easy, Medium, Hard, Insane)"
+    ),
     output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """List available machines."""
@@ -372,7 +440,11 @@ def list_machines(
                 machines = [m for m in machines if m.os and m.os.lower() == os.lower()]
 
             if difficulty:
-                machines = [m for m in machines if m.difficulty and str(m.difficulty).lower() == difficulty.lower()]
+                machines = [
+                    m
+                    for m in machines
+                    if m.difficulty and str(m.difficulty).lower() == difficulty.lower()
+                ]
 
             if not machines:
                 print_info("No machines found matching filters")
@@ -407,7 +479,9 @@ def list_machines(
 
 @app.command()
 def stop(
-    machine_name: str | None = typer.Argument(None, help="Machine name to stop (optional, stops active machine if not specified)"),
+    machine_name: str | None = typer.Argument(
+        None, help="Machine name to stop (optional, stops active machine if not specified)"
+    ),
 ) -> None:
     """Stop an active machine instance."""
     try:
@@ -463,12 +537,22 @@ def stop(
 
 @app.command()
 def reset(
-    machine_name: str | None = typer.Argument(None, help="Machine name to reset (optional, resets active machine if not specified)"),
-    update_hosts: bool = typer.Option(True, "--update-hosts/--no-update-hosts", help="Update hosts file if IP changes"),
+    machine_name: str | None = typer.Argument(
+        None, help="Machine name to reset (optional, resets active machine if not specified)"
+    ),
+    update_hosts: bool = typer.Option(
+        True, "--update-hosts/--no-update-hosts", help="Update hosts file if IP changes"
+    ),
     max_retries: int = typer.Option(50, "--max-retries", help="Maximum retries to wait for new IP"),
-    retry_delay: float = typer.Option(3.0, "--retry-delay", help="Delay between retries in seconds"),
-    _post_reset_ip: str | None = typer.Option(None, "--_post_reset_ip", hidden=True, help="Internal: IP from pre-elevation"),
-    _post_reset_name: str | None = typer.Option(None, "--_post_reset_name", hidden=True, help="Internal: machine name from pre-elevation"),
+    retry_delay: float = typer.Option(
+        3.0, "--retry-delay", help="Delay between retries in seconds"
+    ),
+    _post_reset_ip: str | None = typer.Option(
+        None, "--_post_reset_ip", hidden=True, help="Internal: IP from pre-elevation"
+    ),
+    _post_reset_name: str | None = typer.Option(
+        None, "--_post_reset_name", hidden=True, help="Internal: machine name from pre-elevation"
+    ),
 ) -> None:
     """Reset a machine instance and update hosts file if IP changes."""
     import time
@@ -588,8 +672,11 @@ def reset(
                             print_info("Elevated privileges required. Re-launching with sudo...")
                             # Pass the new IP to the elevated process
                             import sys
+
                             # Add special flags to indicate we're in post-reset update mode
-                            sys.argv.extend(["--_post_reset_ip", new_ip, "--_post_reset_name", display_name])
+                            sys.argv.extend(
+                                ["--_post_reset_ip", new_ip, "--_post_reset_name", display_name]
+                            )
                             elevate_privileges()
                             return
 
@@ -598,12 +685,16 @@ def reset(
                         print_success(f"Updated hosts file: {new_ip} {display_name.lower()}.htb")
                     else:
                         print_info(f"{display_name.lower()}.htb not in hosts file, skipping update")
-                        print_info(f"Run 'htb-admin machine hosts add {display_name.lower()}' to add it")
+                        print_info(
+                            f"Run 'htb-admin machine hosts add {display_name.lower()}' to add it"
+                        )
                 elif not old_ip or new_ip == old_ip:
                     print_info("IP address unchanged")
             else:
                 print_warning("Could not retrieve new IP address after reset")
-                print_info("The machine may still be resetting. Check with 'htb-admin machine list --active'")
+                print_info(
+                    "The machine may still be resetting. Check with 'htb-admin machine list --active'"
+                )
 
     except HTBAuthenticationError:
         print_error("Authentication failed. Run 'htb-admin init' to configure your API token")
@@ -615,7 +706,9 @@ def reset(
 
 @app.command()
 def info(
-    machine_name: str | None = typer.Argument(None, help="Machine name (optional, shows active machine if not specified)"),
+    machine_name: str | None = typer.Argument(
+        None, help="Machine name (optional, shows active machine if not specified)"
+    ),
     output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display detailed machine information."""
@@ -676,7 +769,9 @@ def info(
 @app.command()
 def submit(
     flag: str = typer.Argument(..., help="Flag to submit"),
-    machine_name: str | None = typer.Argument(None, help="Machine name (optional, auto-detects active machine if not specified)"),
+    machine_name: str | None = typer.Argument(
+        None, help="Machine name (optional, auto-detects active machine if not specified)"
+    ),
     difficulty: int | None = typer.Option(None, "--difficulty", help="Rate difficulty (1-10)"),
 ) -> None:
     """Submit a flag for a machine."""
@@ -739,7 +834,9 @@ def submit(
 @hosts_app.command(name="add")
 def hosts_add(
     machine_name: str = typer.Argument(..., help="Machine name"),
-    ip: str | None = typer.Option(None, "--ip", help="IP address (fetched from API if not provided)"),
+    ip: str | None = typer.Option(
+        None, "--ip", help="IP address (fetched from API if not provided)"
+    ),
 ) -> None:
     """Add machine to hosts file."""
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
@@ -776,6 +873,7 @@ def hosts_add(
         print_info("Elevated privileges required. Re-launching with sudo...")
         # Re-execute with the IP address passed as argument
         import sys
+
         sys.argv.extend(["--ip", ip])
         elevate_privileges()
         # elevate_privileges() will exit this process and run the elevated one
@@ -829,6 +927,7 @@ def hosts_remove(
     # Clean up vhosts from config first (before elevation, uses user's home dir)
     if not has_root_permissions():
         from htb_admin.config import load_config, save_config
+
         config = load_config()
         if machine_name_lower in config.vhosts:
             del config.vhosts[machine_name_lower]
@@ -839,6 +938,7 @@ def hosts_remove(
         print_info("Elevated privileges required. Re-launching with sudo...")
         if config_cleaned:
             import sys
+
             sys.argv.extend(["--config-cleaned"])
         elevate_privileges()
         # elevate_privileges() will exit this process and run the elevated one
@@ -850,7 +950,9 @@ def hosts_remove(
         hosts_removed = hosts_mgr.remove_all_for_machine(machine_name)
 
         if hosts_removed:
-            print_success(f"Removed from hosts file: {machine_name_lower}.htb (including all vhosts)")
+            print_success(
+                f"Removed from hosts file: {machine_name_lower}.htb (including all vhosts)"
+            )
         elif config_cleaned:
             print_success(f"Cleaned up vhost config for {machine_name_lower}")
         else:
@@ -888,8 +990,12 @@ def hosts_list() -> None:
 @vhost_app.command(name="add")
 def vhost_add(
     machine_name: str = typer.Argument(..., help="Machine name"),
-    vhost: str = typer.Argument(..., help="Virtual host subdomain (e.g., 'dc' for dc.lame.htb) or full domain"),
-    ip: str | None = typer.Option(None, "--ip", help="IP address (fetched from API if not provided)"),
+    vhost: str = typer.Argument(
+        ..., help="Virtual host subdomain (e.g., 'dc' for dc.lame.htb) or full domain"
+    ),
+    ip: str | None = typer.Option(
+        None, "--ip", help="IP address (fetched from API if not provided)"
+    ),
 ) -> None:
     """Add virtual host for a machine.
 
@@ -943,6 +1049,7 @@ def vhost_add(
         print_info("Elevated privileges required. Re-launching with sudo...")
         # Re-execute with the IP address passed as argument
         import sys
+
         sys.argv.extend(["--ip", ip])
         elevate_privileges()
         # elevate_privileges() will exit this process and run the elevated one
@@ -1017,10 +1124,10 @@ def vhost_remove(
         # User provided subdomain, construct full domain
         full_domain = f"{vhost.lower()}.{machine_name_lower}.htb"
 
-
     # Clean up config first (before elevation, uses user's home dir)
     if not has_root_permissions():
         from htb_admin.config import load_config, save_config
+
         config = load_config()
         if machine_name_lower in config.vhosts and full_domain in config.vhosts[machine_name_lower]:
             config.vhosts[machine_name_lower].remove(full_domain)
@@ -1033,6 +1140,7 @@ def vhost_remove(
         print_info("Elevated privileges required. Re-launching with sudo...")
         if config_cleaned:
             import sys
+
             sys.argv.extend(["--config-cleaned"])
         elevate_privileges()
         # elevate_privileges() will exit this process and run the elevated one

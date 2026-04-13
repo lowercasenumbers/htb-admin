@@ -64,8 +64,7 @@ class ChallengeAPI:
         if category:
             category_lower = category.lower()
             challenges = [
-                c for c in challenges
-                if c.category and c.category.lower() == category_lower
+                c for c in challenges if c.category and c.category.lower() == category_lower
             ]
 
         # Apply limit
@@ -201,7 +200,7 @@ class ChallengeAPI:
             # Determine filename from headers or use challenge name
             content_disposition = response.headers.get("content-disposition", "")
             if "filename=" in content_disposition:
-                filename = content_disposition.split("filename=")[1].strip('"\'')
+                filename = content_disposition.split("filename=")[1].strip("\"'")
             else:
                 filename = f"{challenge.name}.zip"
 
@@ -264,7 +263,11 @@ class ChallengeAPI:
                 challenge_id=challenge_id,
                 challenge_name=challenge.name,
                 ip=challenge.docker_ip,
-                port=challenge.docker_ports[0] if isinstance(challenge.docker_ports, list) and challenge.docker_ports else challenge.docker_ports,
+                port=(
+                    challenge.docker_ports[0]
+                    if isinstance(challenge.docker_ports, list) and challenge.docker_ports
+                    else challenge.docker_ports
+                ),
             )
         except Exception:
             return ChallengeInstance(

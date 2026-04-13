@@ -1,13 +1,12 @@
 """Team data models."""
 
-
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class TeamMember(BaseModel):
     """Team member model."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str
@@ -16,7 +15,9 @@ class TeamMember(BaseModel):
     points: int = 0
     # API may return either user_owns/root_owns or system_owns synonyms; accept both.
     user_owns: int = Field(default=0, validation_alias=AliasChoices("user_owns", "user_owns_count"))
-    system_owns: int = Field(default=0, validation_alias=AliasChoices("system_owns", "root_owns", "root_owns_count"))
+    system_owns: int = Field(
+        default=0, validation_alias=AliasChoices("system_owns", "root_owns", "root_owns_count")
+    )
     respects: int = 0
     user_bloods_count: int = 0
     root_bloods_count: int = 0
@@ -25,7 +26,7 @@ class TeamMember(BaseModel):
 class Team(BaseModel):
     """Team model representing an HTB team."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str

@@ -1,6 +1,5 @@
 """Tests for formatting utilities."""
 
-
 from htb_admin.models.machine import Machine
 from htb_admin.utils.formatters import (
     format_difficulty_text,

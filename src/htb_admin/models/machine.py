@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class Blood(BaseModel):
     """Blood (first solve) information."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     user_id: int | None = None
     user: dict[str, Any] | None = None
@@ -21,7 +21,7 @@ class Blood(BaseModel):
 class Machine(BaseModel):
     """Machine model representing an HTB machine."""
 
-    model_config = ConfigDict(extra='ignore', populate_by_name=True)
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     id: int
     name: str
@@ -96,6 +96,7 @@ class Machine(BaseModel):
             return False
         # Make comparison timezone-aware
         from datetime import timezone
+
         now = datetime.now(timezone.utc)
         release_time = self.release
         if release_time.tzinfo is None:
@@ -131,6 +132,7 @@ class MachineInstance(BaseModel):
             return False
         # Make comparison timezone-aware
         from datetime import timezone
+
         now = datetime.now(timezone.utc)
         expires_time = self.expires_at
         if expires_time.tzinfo is None:

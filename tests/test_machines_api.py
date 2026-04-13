@@ -166,7 +166,7 @@ class TestMachineAPI:
         assert len(result) == 1
         assert result[0].ip == ""  # Should convert None to empty string
 
-    @patch('time.sleep')
+    @patch("time.sleep")
     def test_spawn_machine_success(self, mock_sleep, mock_htb_client):
         """Test successful machine spawn."""
         # Mock spawn response
@@ -188,7 +188,7 @@ class TestMachineAPI:
         assert result.ip == "10.10.11.123"
         assert result.machine_id == 1  # Should match the "id" from API
 
-    @patch('time.sleep')
+    @patch("time.sleep")
     def test_spawn_machine_retry_until_ip(self, mock_sleep, mock_htb_client):
         """Test spawn retries until IP is available."""
         mock_htb_client.post.return_value = {"message": "Machine spawned"}
@@ -216,9 +216,7 @@ class TestMachineAPI:
         result = api.stop_machine(1)
 
         assert result is True
-        mock_htb_client.post.assert_called_once_with(
-            "/vm/terminate", json={"machine_id": 1}
-        )
+        mock_htb_client.post.assert_called_once_with("/vm/terminate", json={"machine_id": 1})
 
     def test_reset_machine(self, mock_htb_client):
         """Test resetting a machine."""
@@ -228,9 +226,7 @@ class TestMachineAPI:
         result = api.reset_machine(1)
 
         assert result is True
-        mock_htb_client.post.assert_called_once_with(
-            "/vm/reset", json={"machine_id": 1}
-        )
+        mock_htb_client.post.assert_called_once_with("/vm/reset", json={"machine_id": 1})
 
     def test_submit_flag_correct(self, mock_htb_client):
         """Test submitting a correct flag."""
@@ -313,9 +309,15 @@ class TestMachineAPI:
             {
                 "machines": [
                     {"id": 1, "name": None, "os": "Linux", "points": 20},  # None name
-                    {"id": 2, "name": "TestBox", "os": "Linux", "difficulty": "Medium", "points": 30},
+                    {
+                        "id": 2,
+                        "name": "TestBox",
+                        "os": "Linux",
+                        "difficulty": "Medium",
+                        "points": 30,
+                    },
                 ]
-            }
+            },
         ]
 
         api = MachineAPI(mock_htb_client)

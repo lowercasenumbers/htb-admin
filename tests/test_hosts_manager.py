@@ -16,10 +16,7 @@ from htb_admin.utils.hosts_manager import MANAGED_MARKER, HostsManager
 def tmp_hosts(tmp_path, monkeypatch):
     """Redirect HostsManager at a tmp hosts file and disable backups by default."""
     hosts_file = tmp_path / "hosts"
-    hosts_file.write_text(
-        "127.0.0.1\tlocalhost\n"
-        "::1\tlocalhost ip6-localhost ip6-loopback\n"
-    )
+    hosts_file.write_text("127.0.0.1\tlocalhost\n" "::1\tlocalhost ip6-localhost ip6-loopback\n")
 
     def _fake_load_config():
         return Config(
@@ -150,9 +147,7 @@ class TestAddEntry:
 
         content = tmp_hosts.read_text()
         # Single managed line with both hostnames, more-specific first
-        managed_lines = [
-            line for line in content.splitlines() if MANAGED_MARKER in line
-        ]
+        managed_lines = [line for line in content.splitlines() if MANAGED_MARKER in line]
         assert len(managed_lines) == 1
         assert "dc.lame.htb" in managed_lines[0]
         assert "lame.htb" in managed_lines[0]
@@ -176,9 +171,7 @@ class TestAddEntry:
 
         content = tmp_hosts.read_text()
         # old IP line retains dc.lame.htb, new IP line has lame.htb
-        managed_lines = [
-            line for line in content.splitlines() if MANAGED_MARKER in line
-        ]
+        managed_lines = [line for line in content.splitlines() if MANAGED_MARKER in line]
         assert len(managed_lines) == 2
         old_line = next(line for line in managed_lines if "10.10.11.42" in line)
         new_line = next(line for line in managed_lines if "10.10.11.99" in line)
@@ -196,9 +189,7 @@ class TestAddEntry:
         assert content.count("lame.htb") == 1
 
     def test_refuses_non_managed_collision(self, tmp_hosts):
-        tmp_hosts.write_text(
-            tmp_hosts.read_text() + "10.10.11.42\tlame.htb\n"
-        )
+        tmp_hosts.write_text(tmp_hosts.read_text() + "10.10.11.42\tlame.htb\n")
         mgr = HostsManager()
         with pytest.raises(PermissionError, match="non-managed"):
             mgr.add_entry("10.10.11.99", "lame")
@@ -207,9 +198,7 @@ class TestAddEntry:
         assert "10.10.11.99" not in tmp_hosts.read_text()
 
     def test_non_managed_line_preserved_when_adding_different_host(self, tmp_hosts):
-        tmp_hosts.write_text(
-            tmp_hosts.read_text() + "1.2.3.4\tmy-user-entry.example\n"
-        )
+        tmp_hosts.write_text(tmp_hosts.read_text() + "1.2.3.4\tmy-user-entry.example\n")
         mgr = HostsManager()
         mgr.add_entry("10.10.11.42", "lame")
 
@@ -232,9 +221,7 @@ class TestRemoveEntry:
 
     def test_leaves_non_managed_line_alone(self, tmp_hosts):
         # Manually add a non-managed line with lame.htb
-        tmp_hosts.write_text(
-            tmp_hosts.read_text() + "10.10.11.42\tlame.htb\n"
-        )
+        tmp_hosts.write_text(tmp_hosts.read_text() + "10.10.11.42\tlame.htb\n")
         mgr = HostsManager()
         assert mgr.remove_entry("lame") is False
 
@@ -254,9 +241,7 @@ class TestRemoveEntry:
         content = tmp_hosts.read_text()
         assert "dc.lame.htb" in content
         # lame.htb as a standalone token should be gone
-        managed_lines = [
-            line for line in content.splitlines() if MANAGED_MARKER in line
-        ]
+        managed_lines = [line for line in content.splitlines() if MANAGED_MARKER in line]
         assert len(managed_lines) == 1
         tokens = managed_lines[0].split()
         assert "lame.htb" not in tokens
@@ -290,9 +275,7 @@ class TestRemoveAllForMachine:
         assert "lame.htb" not in content.replace("flame.htb", "")
 
     def test_leaves_non_managed_line_alone(self, tmp_hosts):
-        tmp_hosts.write_text(
-            tmp_hosts.read_text() + "10.10.11.42\tlame.htb\n"
-        )
+        tmp_hosts.write_text(tmp_hosts.read_text() + "10.10.11.42\tlame.htb\n")
         mgr = HostsManager()
         assert mgr.remove_all_for_machine("lame") is False
         assert "10.10.11.42\tlame.htb\n" in tmp_hosts.read_text()

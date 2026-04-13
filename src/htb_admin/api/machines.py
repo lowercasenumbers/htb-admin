@@ -39,23 +39,27 @@ class MachineAPI:
         endpoints_to_try = []
 
         if active:
-            endpoints_to_try.extend([
-                "/machine/paginated",
-                "/machines/paginated",
-                "/machine/list/paginated",
-                "/search/fetch",  # Try search with empty query
-                "/machine/list",
-                "/machines/list",
-            ])
+            endpoints_to_try.extend(
+                [
+                    "/machine/paginated",
+                    "/machines/paginated",
+                    "/machine/list/paginated",
+                    "/search/fetch",  # Try search with empty query
+                    "/machine/list",
+                    "/machines/list",
+                ]
+            )
 
         if retired:
-            endpoints_to_try.extend([
-                "/machine/paginated/retired",
-                "/machines/paginated/retired",
-                "/machine/list/retired/paginated",
-                "/machine/list/retired",
-                "/machines/list/retired",
-            ])
+            endpoints_to_try.extend(
+                [
+                    "/machine/paginated/retired",
+                    "/machines/paginated/retired",
+                    "/machine/list/retired/paginated",
+                    "/machine/list/retired",
+                    "/machines/list/retired",
+                ]
+            )
 
         for endpoint in endpoints_to_try:
             try:
@@ -329,7 +333,9 @@ class MachineAPI:
         # Use isSpawning as the primary completion signal (same as htb-operator):
         # exit as soon as isSpawning=False, then fall back to the machine profile
         # endpoint if the active-machine response doesn't have an IP yet.
-        print_debug(f"Polling for spawn completion (max_retries={max_retries}, retry_delay={retry_delay}s)")
+        print_debug(
+            f"Polling for spawn completion (max_retries={max_retries}, retry_delay={retry_delay}s)"
+        )
         for attempt in range(max_retries):
             active_machines = self.get_active_machines()
 
@@ -338,12 +344,16 @@ class MachineAPI:
                 if instance.machine_id == machine_id:
                     if instance.ip:
                         # IP is already present — we're done
-                        print_debug(f"IP assigned: {instance.ip} (poll attempt {attempt + 1}/{max_retries})")
+                        print_debug(
+                            f"IP assigned: {instance.ip} (poll attempt {attempt + 1}/{max_retries})"
+                        )
                         return instance
                     if not instance.is_spawning:
                         # Spawning finished but IP not yet in active response.
                         # Fall back to machine profile endpoint (mirrors htb-operator behaviour).
-                        print_debug(f"isSpawning=False but no IP in active response, checking machine profile (poll attempt {attempt + 1}/{max_retries})")
+                        print_debug(
+                            f"isSpawning=False but no IP in active response, checking machine profile (poll attempt {attempt + 1}/{max_retries})"
+                        )
                         try:
                             machine = self.get_machine(machine_id)
                             if machine.ip:
@@ -354,7 +364,9 @@ class MachineAPI:
                             print_debug(f"Profile lookup failed: {e}")
                         # Profile also had no IP yet — keep polling
                     else:
-                        print_debug(f"isSpawning=True, no IP yet (poll attempt {attempt + 1}/{max_retries})")
+                        print_debug(
+                            f"isSpawning=True, no IP yet (poll attempt {attempt + 1}/{max_retries})"
+                        )
                     break
 
             # Wait before next retry (except on last attempt)
@@ -565,7 +577,9 @@ class MachineAPI:
                 if isinstance(data, list):
                     machines_data = data
                 elif "data" in data:
-                    machines_data = data["data"] if isinstance(data["data"], list) else [data["data"]]
+                    machines_data = (
+                        data["data"] if isinstance(data["data"], list) else [data["data"]]
+                    )
                 elif "machines" in data:
                     machines_data = data["machines"]
                 elif "info" in data:
@@ -580,7 +594,9 @@ class MachineAPI:
                             machine = Machine(**item)
                             # Verify it's actually unreleased
                             if not machine.is_released:
-                                print_debug(f"Endpoint {endpoint} returned unreleased machine: id={machine.id}, name={machine.name}")
+                                print_debug(
+                                    f"Endpoint {endpoint} returned unreleased machine: id={machine.id}, name={machine.name}"
+                                )
                                 return machine
 
             except Exception as e:
@@ -594,7 +610,9 @@ class MachineAPI:
             for machine in all_machines:
                 # Check if machine has a future release date
                 if machine.release and not machine.is_released:
-                    print_debug(f"Found unreleased machine via fallback: id={machine.id}, name={machine.name}")
+                    print_debug(
+                        f"Found unreleased machine via fallback: id={machine.id}, name={machine.name}"
+                    )
                     return machine
         except Exception:
             pass
@@ -614,6 +632,7 @@ class MachineAPI:
 
             if not vpn_connection.is_connected:
                 import logging
+
                 logging.getLogger(__name__).debug("No VPN connection detected before spawn")
 
         except Exception:
