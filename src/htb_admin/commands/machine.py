@@ -514,6 +514,7 @@ def stop(
         with HTBClient() as client:
             machine_api = MachineAPI(client)
 
+            machine_ip = ""
             if machine_name:
                 # Stop specific machine by name
                 machine = machine_api.search_machine(machine_name)
@@ -541,6 +542,7 @@ def stop(
                 instance = active_machines[0]
                 machine_id = instance.machine_id
                 display_name = instance.machine_name
+                machine_ip = instance.ip or ""
 
             # Run pre_stop hook before terminating
             config = load_config()
@@ -548,7 +550,6 @@ def stop(
                 from htb_admin.utils.hooks import build_machine_env
                 from htb_admin.utils.hooks import run_hook as execute_hook
 
-                machine_ip = instance.ip if not machine_name else ""
                 execute_hook(
                     config.hooks.pre_stop,
                     env_vars=build_machine_env(display_name, machine_ip),
@@ -817,6 +818,7 @@ def submit(
         with HTBClient() as client:
             machine_api = MachineAPI(client)
 
+            machine_ip = ""
             if machine_name:
                 # Submit for specific machine by name
                 machine = machine_api.search_machine(machine_name)
@@ -844,6 +846,7 @@ def submit(
                 instance = active_machines[0]
                 machine_id = instance.machine_id
                 display_name = instance.machine_name
+                machine_ip = instance.ip or ""
 
             # Submit flag
             with Progress(
@@ -862,7 +865,6 @@ def submit(
                     from htb_admin.utils.hooks import build_machine_env
                     from htb_admin.utils.hooks import run_hook as execute_hook
 
-                    machine_ip = getattr(instance, "ip", "") if not machine_name else ""
                     hook_env = build_machine_env(display_name, machine_ip)
                     hook_env["HTB_FLAG"] = flag
                     execute_hook(

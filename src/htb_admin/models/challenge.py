@@ -93,14 +93,19 @@ class ChallengeInstance(BaseModel):
     challenge_id: int
     challenge_name: str = ""
     ip: str | None = Field(default=None, validation_alias="docker_ip")
-    port: int | str | None = Field(default=None, validation_alias="docker_ports")
+    port: int | str | list | None = Field(default=None, validation_alias="docker_ports")
     expires_at: datetime | None = None
 
     @property
     def connection_string(self) -> str | None:
         """Get the connection string (ip:port) for the instance."""
         if self.ip and self.port:
-            return f"{self.ip}:{self.port}"
+            port_str = (
+                "/".join(str(p) for p in self.port)
+                if isinstance(self.port, list)
+                else str(self.port)
+            )
+            return f"{self.ip}:{port_str}"
         elif self.ip:
             return self.ip
         return None
