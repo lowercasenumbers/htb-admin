@@ -794,8 +794,8 @@ def hosts_add(
         hosts_mgr.add_entry(ip, machine_name)
         print_success(f"Added to hosts file: {ip} {machine_name.lower()}.htb")
 
-    except PermissionError:
-        print_error("Permission denied. Run with sudo/administrator privileges")
+    except PermissionError as e:
+        print_error(str(e))
         raise typer.Exit(1)
     except Exception as e:
         print_error(f"Failed to add hosts entry: {str(e)}")
@@ -842,8 +842,8 @@ def hosts_remove(
         else:
             print_info(f"No entry found for {machine_name_lower}.htb")
 
-    except PermissionError:
-        print_error("Permission denied. Run with sudo/administrator privileges")
+    except PermissionError as e:
+        print_error(str(e))
         raise typer.Exit(1)
     except Exception as e:
         print_error(f"Failed to remove hosts entry: {str(e)}")
@@ -971,8 +971,8 @@ def vhost_add(
             config.vhosts[machine_name_lower].append(full_domain)
         save_config(config)
 
-    except PermissionError:
-        print_error("Permission denied. Run with sudo/administrator privileges")
+    except PermissionError as e:
+        print_error(str(e))
         raise typer.Exit(1)
     except Exception as e:
         print_error(f"Failed to add vhost: {str(e)}")
@@ -1036,8 +1036,8 @@ def vhost_remove(
         else:
             print_info(f"No entry found for {full_domain}")
 
-    except PermissionError:
-        print_error("Permission denied. Run with sudo/administrator privileges")
+    except PermissionError as e:
+        print_error(str(e))
         raise typer.Exit(1)
     except Exception as e:
         print_error(f"Failed to remove vhost: {str(e)}")
