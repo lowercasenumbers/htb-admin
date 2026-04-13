@@ -84,7 +84,8 @@ def _check_vpn_connected(machine_name: str) -> bool:
 def start(
     ctx: typer.Context,
     machine_name: str | None = typer.Argument(None, help="Machine name to start (optional if --release is used)"),
-    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased machine and wait for its release time"),
+    wait_release: bool = typer.Option(False, "--release", help="Target the upcoming release: auto-detect the unreleased machine and wait for its release time"),
+    _wait_release_deprecated: bool = typer.Option(False, "--wait-release", hidden=True, help=""),
     release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
     no_hosts: bool = typer.Option(False, "--no-hosts", help="Don't update hosts file"),
     no_vpn_check: bool = typer.Option(False, "--no-vpn-check", help="Skip VPN connectivity check"),
@@ -96,9 +97,9 @@ def start(
     _post_start_name: str | None = typer.Option(None, "--_post_start_name", hidden=True, help="Internal: machine name from pre-elevation"),
 ) -> None:
     """Start a machine instance."""
-    import sys
-    if "--wait-release" in sys.argv:
-        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+    if _wait_release_deprecated:
+        print_warning("--wait-release is deprecated; use --release instead.")
+        wait_release = True
 
     from htb_admin.utils.permissions import elevate_privileges, has_root_permissions
 
