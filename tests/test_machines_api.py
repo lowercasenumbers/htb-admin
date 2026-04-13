@@ -193,10 +193,11 @@ class TestMachineAPI:
         """Test spawn retries until IP is available."""
         mock_htb_client.post.return_value = {"message": "Machine spawned"}
 
-        # First call: no IP (converted to empty string), second call: has IP
+        # First call: still spawning (isSpawning=True suppresses profile fallback);
+        # second call: spawning finished with an IP.
         mock_htb_client.get.side_effect = [
-            {"info": {"id": 1, "name": "TestBox", "ip": None}},  # Still spawning
-            {"info": {"id": 1, "name": "TestBox", "ip": "10.10.11.123"}},  # Ready
+            {"info": {"id": 1, "name": "TestBox", "ip": None, "isSpawning": True}},
+            {"info": {"id": 1, "name": "TestBox", "ip": "10.10.11.123", "isSpawning": False}},
         ]
 
         api = MachineAPI(mock_htb_client)

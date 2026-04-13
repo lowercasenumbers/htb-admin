@@ -6,7 +6,18 @@ from typing import Any
 
 import keyring
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _ValidatedModel(BaseModel):
+    """Base for config models that re-validates on attribute assignment.
+
+    Without this, set_config_value() / direct setattr() can poison the
+    config file with the wrong type — assigning a string to an int field
+    would silently round-trip through yaml and surprise the user later.
+    """
+
+    model_config = ConfigDict(validate_assignment=True)
 
 
 def _get_local_timezone() -> str:
@@ -37,14 +48,14 @@ def _get_local_timezone() -> str:
     return "UTC"
 
 
-class APIConfig(BaseModel):
+class APIConfig(_ValidatedModel):
     """API configuration."""
 
     base_url: str = "https://labs.hackthebox.com/api/v4"
     timeout: int = 30
 
 
-class HostsConfig(BaseModel):
+class HostsConfig(_ValidatedModel):
     """Hosts file configuration."""
 
     auto_update: bool = True
@@ -52,7 +63,7 @@ class HostsConfig(BaseModel):
     hosts_file: str = Field(default_factory=lambda: _get_default_hosts_file())
 
 
-class HooksConfig(BaseModel):
+class HooksConfig(_ValidatedModel):
     """Hooks configuration."""
 
     enabled: bool = True
@@ -62,7 +73,7 @@ class HooksConfig(BaseModel):
     timeout: int = 300
 
 
-class AutomationConfig(BaseModel):
+class AutomationConfig(_ValidatedModel):
     """Automation configuration."""
 
     create_project_dir: bool = True
@@ -70,22 +81,26 @@ class AutomationConfig(BaseModel):
     project_subdirs: list[str] = ["recon", "exploit", "loot", "screenshots"]
 
 
-class PreferencesConfig(BaseModel):
+class PreferencesConfig(_ValidatedModel):
     """User preferences."""
 
     output_format: str = "table"  # table, json, yaml
     timezone: str = Field(default_factory=_get_local_timezone)
     color_output: bool = True
+    # Extra directories to search when resolving relative .ovpn paths.
+    # Users keeping configs outside the defaults (cwd, $HOME, /etc/openvpn)
+    # can list those directories here.
+    vpn_search_paths: list[str] = Field(default_factory=list)
 
 
-class CacheConfig(BaseModel):
+class CacheConfig(_ValidatedModel):
     """Cache configuration."""
 
     enabled: bool = True
     ttl: int = 300
 
 
-class NotificationsConfig(BaseModel):
+class NotificationsConfig(_ValidatedModel):
     """Notifications configuration."""
 
     enabled: bool = True
@@ -95,14 +110,14 @@ class NotificationsConfig(BaseModel):
     webhook_url: str | None = None
 
 
-class ActiveConfig(BaseModel):
+class ActiveConfig(_ValidatedModel):
     """Active item tracking."""
 
     machine: str | None = None
     prolab: str | None = None
 
 
-class Config(BaseModel):
+class Config(_ValidatedModel):
     """Main configuration model."""
 
     api: APIConfig = Field(default_factory=APIConfig)

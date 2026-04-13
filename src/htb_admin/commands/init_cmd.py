@@ -27,6 +27,17 @@ def run_init() -> None:
         print_error("API token is required")
         return
 
+    # Trim accidental whitespace/newlines pasted from the browser, then
+    # sanity-check shape: HTB tokens are JWT-ish strings — no whitespace,
+    # printable ASCII, and at least somewhat long.
+    token = token.strip()
+    if not token or any(c.isspace() for c in token) or not token.isascii():
+        print_error("API token contains whitespace or non-ASCII characters")
+        return
+    if len(token) < 20:
+        print_error("API token looks too short — copy the full token from your HTB profile")
+        return
+
     # Test the token
     console.print("\n[dim]Testing API connection...[/dim]")
 

@@ -157,14 +157,21 @@ def _parse_remote_from_config(config_path: str) -> str | None:
         # Try to find the config file
         path = Path(config_path)
 
-        # If not absolute, search common locations
+        # If not absolute, search common locations plus any user-configured ones.
         if not path.is_absolute():
             search_paths = [
                 Path.cwd() / config_path,
                 Path.home() / config_path,
-                Path.home() / "workspace" / "htb" / "vpn" / config_path,
                 Path("/etc/openvpn") / config_path,
             ]
+            try:
+                from htb_admin.config import load_config
+                extra = load_config().preferences.vpn_search_paths or []
+                for d in extra:
+                    search_paths.append(Path(d).expanduser() / config_path)
+            except Exception:
+                pass
+
             for search_path in search_paths:
                 if search_path.exists():
                     path = search_path

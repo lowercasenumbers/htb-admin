@@ -1,8 +1,11 @@
 """Configuration management commands."""
 
 
+from typing import Any
+
 import typer
 import yaml
+from pydantic import ValidationError
 from rich.console import Console
 
 from htb_admin.config import (
@@ -61,15 +64,15 @@ def get(
         raise typer.Exit(1)
 
 
-@app.command()
-def set(
+@app.command(name="set")
+def set_value(
     key: str = typer.Argument(..., help="Configuration key"),
     value: str = typer.Argument(..., help="Value to set"),
 ) -> None:
     """Set a configuration value."""
     try:
         # Try to parse value as appropriate type
-        parsed_value: any = value
+        parsed_value: Any = value
 
         if value.lower() == "true":
             parsed_value = True
@@ -83,6 +86,11 @@ def set(
         set_config_value(key, parsed_value)
         print_success(f"Configuration updated: {key} = {parsed_value}")
 
+    except ValidationError as e:
+        # Surface the field-level validation error rather than a generic message
+        # so users see exactly which field/type they got wrong.
+        print_error(f"Invalid value for {key!r}: {e.errors()[0].get('msg', str(e))}")
+        raise typer.Exit(1)
     except Exception as e:
         print_error(f"Failed to set configuration value: {str(e)}")
         raise typer.Exit(1)
