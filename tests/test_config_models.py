@@ -7,7 +7,6 @@ from htb_admin.config import (
     Config,
     HooksConfig,
     HostsConfig,
-    NotificationsConfig,
     PreferencesConfig,
 )
 
@@ -144,30 +143,6 @@ class TestCacheConfig:
         assert config.ttl == 600
 
 
-class TestNotificationsConfig:
-    """Tests for NotificationsConfig model."""
-
-    def test_notifications_config_defaults(self):
-        """Test NotificationsConfig default values."""
-        config = NotificationsConfig()
-
-        assert config.enabled is True
-        assert config.method == "desktop"
-        assert config.on_spawn is True
-        assert config.on_release is True
-
-    def test_notifications_config_with_webhook(self):
-        """Test NotificationsConfig with webhook."""
-        config = NotificationsConfig(
-            enabled=True,
-            method="webhook",
-            webhook_url="https://hooks.slack.com/services/xxx",
-        )
-
-        assert config.method == "webhook"
-        assert config.webhook_url == "https://hooks.slack.com/services/xxx"
-
-
 class TestConfig:
     """Tests for main Config model."""
 
@@ -181,7 +156,6 @@ class TestConfig:
         assert isinstance(config.hooks, HooksConfig)
         assert isinstance(config.automation, AutomationConfig)
         assert isinstance(config.cache, CacheConfig)
-        assert isinstance(config.notifications, NotificationsConfig)
         assert config.vhosts == {}
 
     def test_config_with_vhosts(self):

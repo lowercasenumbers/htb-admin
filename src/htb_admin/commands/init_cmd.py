@@ -96,15 +96,6 @@ def run_init() -> None:
             print_info("You can configure hooks in the config file later")
             print_info(f"Config location: {get_config_dir() / 'config.yaml'}")
 
-    # Notifications
-    enable_notifications = questionary.confirm(
-        "Enable desktop notifications?",
-        default=True,
-    ).ask()
-
-    if enable_notifications is not None:
-        config.notifications.enabled = enable_notifications
-
     # Save configuration
     save_config(config)
 

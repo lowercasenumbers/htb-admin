@@ -100,16 +100,6 @@ class CacheConfig(_ValidatedModel):
     ttl: int = 300
 
 
-class NotificationsConfig(_ValidatedModel):
-    """Notifications configuration."""
-
-    enabled: bool = True
-    method: str = "desktop"  # desktop, webhook
-    on_spawn: bool = True
-    on_release: bool = True
-    webhook_url: str | None = None
-
-
 class ActiveConfig(_ValidatedModel):
     """Active item tracking."""
 
@@ -126,7 +116,6 @@ class Config(_ValidatedModel):
     automation: AutomationConfig = Field(default_factory=AutomationConfig)
     preferences: PreferencesConfig = Field(default_factory=PreferencesConfig)
     cache: CacheConfig = Field(default_factory=CacheConfig)
-    notifications: NotificationsConfig = Field(default_factory=NotificationsConfig)
     active: ActiveConfig = Field(default_factory=ActiveConfig)
     vhosts: dict[str, list[str]] = Field(default_factory=dict)
 

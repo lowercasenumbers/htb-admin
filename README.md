@@ -733,12 +733,10 @@ Press `Ctrl+C` to cancel the countdown at any time.
 - [x] Machine filtering (OS, difficulty)
 - [x] Challenge filtering (category, retired status)
 - [x] Pagination for large result sets
+- [x] Custom hooks/automation (post-spawn, pre-stop, post-submit)
+- [x] JSON output format (`--output json`)
 
 ### Planned
-- [ ] Custom hooks/automation
-- [ ] Notification system
-- [ ] Webhook integration
-- [ ] Additional output formats (JSON, YAML)
 - [ ] VPN management integration
 
 ---
