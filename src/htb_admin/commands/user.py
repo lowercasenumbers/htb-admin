@@ -27,6 +27,7 @@ app = typer.Typer(
 def info(
     username: str | None = typer.Argument(None, help="Username (leave empty for current user)"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display user information."""
     try:
@@ -73,6 +74,13 @@ def info(
                 else:
                     progress.add_task(description="Fetching your user info...", total=None)
                     user_obj = user_api.get_current_user()
+
+            if output == "json":
+                data = user_obj.model_dump()
+                user_content = user_api.get_user_content(user_obj.id)
+                data["content"] = user_content.model_dump() if user_content else None
+                print(json.dumps(data, indent=2, default=str))
+                return
 
             print_user_info(user_obj)
 

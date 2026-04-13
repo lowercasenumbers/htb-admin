@@ -1,5 +1,6 @@
 """Sherlock management commands."""
 
+import json
 from pathlib import Path
 
 import typer
@@ -25,6 +26,7 @@ def list_sherlocks(
     active: bool = typer.Option(False, "--active", "-a", help="Show active sherlocks (default)"),
     unreleased: bool = typer.Option(False, "--unreleased", "-u", help="Show only unreleased sherlocks"),
     limit: int | None = typer.Option(None, "--limit", "-l", help="Maximum number to show"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """List available sherlocks."""
     try:
@@ -56,6 +58,10 @@ def list_sherlocks(
                 print_warning("No sherlocks found")
                 return
 
+            if output == "json":
+                print(json.dumps([s.model_dump() for s in sherlocks], indent=2, default=str))
+                return
+
             from htb_admin.utils.formatters import print_sherlock_table
             print_sherlock_table(sherlocks)
 
@@ -70,6 +76,7 @@ def list_sherlocks(
 @app.command(name="info")
 def info(
     sherlock_name: str = typer.Argument(..., help="Sherlock name"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Show sherlock details and tasks."""
     try:
@@ -108,6 +115,12 @@ def info(
             ) as progress:
                 progress.add_task(description="Fetching tasks...", total=None)
                 tasks = sherlock_api.get_tasks(sherlock.id)
+
+            if output == "json":
+                data = sherlock.model_dump()
+                data["tasks"] = [t.model_dump() for t in tasks]
+                print(json.dumps(data, indent=2, default=str))
+                return
 
             from htb_admin.utils.formatters import print_sherlock_info
             print_sherlock_info(sherlock, tasks)

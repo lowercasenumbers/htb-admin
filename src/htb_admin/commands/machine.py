@@ -1,5 +1,6 @@
 """Machine management commands."""
 
+import json
 
 import typer
 from rich.console import Console
@@ -318,6 +319,7 @@ def list_machines(
     limit: int = typer.Option(None, "--limit", "-n", help="Maximum number of machines to show (default: 20 for retired, all for active)"),
     os: str = typer.Option(None, "--os", help="Filter by operating system (Linux, Windows)"),
     difficulty: str = typer.Option(None, "--difficulty", "-d", help="Filter by difficulty (Easy, Medium, Hard, Insane)"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """List available machines."""
     try:
@@ -374,6 +376,10 @@ def list_machines(
 
             if not machines:
                 print_info("No machines found matching filters")
+                return
+
+            if output == "json":
+                print(json.dumps([m.model_dump() for m in machines], indent=2, default=str))
                 return
 
             # Print the table
@@ -610,6 +616,7 @@ def reset(
 @app.command()
 def info(
     machine_name: str | None = typer.Argument(None, help="Machine name (optional, shows active machine if not specified)"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display detailed machine information."""
     try:
@@ -646,6 +653,12 @@ def info(
 
             # Get recent activity
             recent_activity = machine_api.get_machine_activity(machine_id)
+
+            if output == "json":
+                data = machine.model_dump()
+                data["recent_activity"] = [a.model_dump() for a in (recent_activity or [])]
+                print(json.dumps(data, indent=2, default=str))
+                return
 
             # Import the detailed formatter
             from htb_admin.utils.formatters import print_machine_detailed

@@ -1,5 +1,6 @@
 """Challenge management commands."""
 
+import json
 import time
 from pathlib import Path
 
@@ -24,6 +25,7 @@ def list_challenges(
     category: str | None = typer.Option(None, "--category", "-c", help="Filter by category"),
     retired: bool = typer.Option(False, "--retired", "-r", help="Include retired challenges"),
     limit: int | None = typer.Option(None, "--limit", "-l", help="Maximum number to show"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """List available challenges."""
     try:
@@ -47,6 +49,10 @@ def list_challenges(
                 print_warning("No challenges found")
                 return
 
+            if output == "json":
+                print(json.dumps([c.model_dump() for c in challenges], indent=2, default=str))
+                return
+
             # Import here to avoid circular imports
             from htb_admin.utils.formatters import print_challenge_table
             print_challenge_table(challenges)
@@ -63,6 +69,7 @@ def list_challenges(
 def info(
     challenge_name: str = typer.Argument(..., help="Challenge name"),
     debug: bool = typer.Option(False, "--debug", help="Show raw API response"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Show challenge details."""
     try:
@@ -95,6 +102,10 @@ def info(
             if debug:
                 raw_data = client.get(f"/challenge/info/{challenge.id}")
                 console.print(raw_data)
+                return
+
+            if output == "json":
+                print(json.dumps(challenge.model_dump(), indent=2, default=str))
                 return
 
             # Import here to avoid circular imports

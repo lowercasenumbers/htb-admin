@@ -25,6 +25,7 @@ app = typer.Typer(
 def info(
     team_name_or_id: str = typer.Argument(..., help="Team name or ID"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display detailed team information."""
     try:
@@ -82,6 +83,10 @@ def info(
                                 console.print(f"[red]Error: {str(e)}[/red]")
 
                     raise typer.Exit(1)
+
+            if output == "json":
+                print(json.dumps(team_obj.model_dump(), indent=2, default=str))
+                return
 
             # Print detailed information
             print_team_info(team_obj)
