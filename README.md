@@ -684,6 +684,12 @@ Hooks let you run shell commands automatically at lifecycle events. All hooks re
 
 ### Configuration
 
+Hooks are configured by editing the config file directly — `htb-admin init` only enables/disables hooks as a group, it does not prompt for hook commands.
+
+Config file location:
+- **Linux/Mac**: `~/.config/htb-admin/config.yaml`
+- **Windows**: `%APPDATA%\htb-admin\config.yaml`
+
 ```yaml
 hooks:
   enabled: true
