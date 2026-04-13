@@ -1,7 +1,9 @@
 """Challenge management commands."""
 
 import json
+import os
 import time
+import zipfile
 from pathlib import Path
 
 import typer
@@ -176,8 +178,6 @@ def download(
 
             # Extract if requested
             if unzip:
-                import zipfile
-
                 extract_dir = output_path.parent
                 with Progress(
                     SpinnerColumn(),
@@ -187,7 +187,12 @@ def download(
                 ) as progress:
                     progress.add_task(description="Extracting files...", total=None)
                     with zipfile.ZipFile(output_path, "r") as zf:
-                        zf.extractall(extract_dir, pwd=b"hackthebox")
+                        dest = extract_dir.resolve()
+                        for member in zf.infolist():
+                            target = (dest / member.filename).resolve()
+                            if not str(target).startswith(str(dest) + os.sep) and target != dest:
+                                raise RuntimeError(f"Unsafe path in archive: {member.filename}")
+                        zf.extractall(dest, pwd=b"hackthebox")
 
                 # Remove ZIP after extraction
                 output_path.unlink()

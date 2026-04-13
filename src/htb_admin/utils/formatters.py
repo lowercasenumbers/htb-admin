@@ -199,7 +199,7 @@ def format_countdown(release_time: datetime) -> str:
     total_seconds = int(time_diff.total_seconds())
 
     if total_seconds <= 0:
-        return None
+        return ""
 
     # Calculate time components
     days = total_seconds // 86400

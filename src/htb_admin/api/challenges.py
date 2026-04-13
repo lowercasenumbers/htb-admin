@@ -5,6 +5,7 @@ from pathlib import Path
 
 from htb_admin.api.client import HTBClient
 from htb_admin.models.challenge import Challenge, ChallengeCategory, ChallengeInstance
+from htb_admin.utils.formatters import print_debug
 
 
 class ChallengeAPI:
@@ -81,7 +82,8 @@ class ChallengeAPI:
             for item in data:
                 try:
                     challenges.append(Challenge(**item))
-                except Exception:
+                except Exception as e:
+                    print_debug(f"Skipping challenge record: {e}")
                     continue
         elif isinstance(data, dict):
             # Check for nested data structures
@@ -97,7 +99,8 @@ class ChallengeAPI:
                 for item in items:
                     try:
                         challenges.append(Challenge(**item))
-                    except Exception:
+                    except Exception as e:
+                        print_debug(f"Skipping challenge record: {e}")
                         continue
 
         return challenges
@@ -122,8 +125,8 @@ class ChallengeAPI:
                 return Challenge(**data["info"])
             elif "id" in data and "name" in data:
                 return Challenge(**data)
-        except Exception:
-            pass
+        except Exception as e:
+            print_debug(f"search_challenge: direct lookup failed for {name!r}: {e}")
 
         # Method 2: Try search endpoint
         try:
@@ -136,8 +139,8 @@ class ChallengeAPI:
                         challenge_id = item.get("id")
                         if challenge_id:
                             return self.get_challenge(challenge_id)
-        except Exception:
-            pass
+        except Exception as e:
+            print_debug(f"search_challenge: /search/fetch failed for {name!r}: {e}")
 
         # Method 3: Search through list
         try:
@@ -151,8 +154,8 @@ class ChallengeAPI:
             for challenge in challenges:
                 if challenge.name.lower() == name.lower():
                     return challenge
-        except Exception:
-            pass
+        except Exception as e:
+            print_debug(f"search_challenge: list search failed for {name!r}: {e}")
 
         return None
 
@@ -413,7 +416,7 @@ class ChallengeAPI:
                     ip=challenge.docker_ip,
                     port=challenge.docker_ports,
                 )
-        except Exception:
-            pass
+        except Exception as e:
+            print_debug(f"get_active_instance: failed for challenge {challenge_id}: {e}")
 
         return None

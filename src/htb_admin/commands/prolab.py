@@ -30,15 +30,20 @@ app = typer.Typer(
 )
 
 
-def _resolve_prolab_name(provided_name: str | None) -> str:
+def _resolve_prolab_name(provided_name: str | None, set_active: bool = False) -> str:
     """Resolve prolab name from argument or active prolab.
 
-    If a name is provided explicitly, it becomes the active prolab.
-    If no name is provided, use the active prolab (or error if none set).
+    Args:
+        provided_name: Explicit name from the command line, or None.
+        set_active: If True, persist the resolved name as the active prolab.
+                    Only mutating commands (e.g. 'use') should pass True.
+
+    Returns:
+        Resolved prolab name.
     """
     if provided_name:
-        # Update active prolab when explicit name provided
-        set_active_prolab(provided_name)
+        if set_active:
+            set_active_prolab(provided_name)
         return provided_name
 
     active = get_active_prolab()

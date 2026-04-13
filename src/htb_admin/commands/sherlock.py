@@ -1,6 +1,7 @@
 """Sherlock management commands."""
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -357,24 +358,34 @@ def _extract_zip(zip_path: Path, extract_dir: Path) -> None:
                     zipfile.ZIP_LZMA,
                 ):
                     raise NotImplementedError(f"Unsupported compression type {info.compress_type}")
-            zf.extractall(extract_dir)
+            dest = Path(extract_dir).resolve()
+            for member in zf.infolist():
+                target = (dest / member.filename).resolve()
+                if not str(target).startswith(str(dest) + os.sep) and target != dest:
+                    raise RuntimeError(f"Unsafe path in archive: {member.filename}")
+            zf.extractall(dest)
         return
     except (NotImplementedError, RuntimeError):
         # Unsupported compression or AES encryption — fall through to 7z
         pass
 
     # Fallback: use 7z (handles AES encryption, deflate64, etc.)
-    result = subprocess.run(
-        ["7z", "x", str(zip_path), f"-o{extract_dir}", "-phacktheblue", "-y"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        # Try without password
+    try:
         result = subprocess.run(
-            ["7z", "x", str(zip_path), f"-o{extract_dir}", "-y"],
+            ["7z", "x", str(zip_path), f"-o{extract_dir}", "-phacktheblue", "-y"],
             capture_output=True,
             text=True,
+            timeout=120,
         )
         if result.returncode != 0:
-            raise RuntimeError(f"7z extraction failed: {result.stderr.strip()}")
+            # Try without password
+            result = subprocess.run(
+                ["7z", "x", str(zip_path), f"-o{extract_dir}", "-y"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if result.returncode != 0:
+                raise RuntimeError(f"7z extraction failed: {result.stderr.strip()}")
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("7z extraction timed out after 120s")

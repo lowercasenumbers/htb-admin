@@ -919,6 +919,12 @@ def hosts_add(
 
                 ip = instance.ip
 
+                if not ip:
+                    print_error(
+                        f"Machine '{machine_name}' is active but has no IP yet — try again in a moment"
+                    )
+                    raise typer.Exit(1)
+
         except Exception as e:
             print_error(f"Failed to fetch machine info: {str(e)}")
             raise typer.Exit(1)
@@ -1094,6 +1100,12 @@ def vhost_add(
                     raise typer.Exit(1)
 
                 ip = instance.ip
+
+                if not ip:
+                    print_error(
+                        f"Machine '{machine_name}' is active but has no IP yet — try again in a moment"
+                    )
+                    raise typer.Exit(1)
 
         except Exception as e:
             print_error(f"Failed to fetch machine info: {str(e)}")
