@@ -297,7 +297,7 @@ class MachineAPI:
         self,
         machine_id: int,
         max_retries: int = 50,
-        retry_delay: float = 10.0,
+        retry_delay: float = 3.0,
         ensure_vpn_server: bool = True,
     ) -> MachineInstance:
         """
@@ -326,21 +326,36 @@ class MachineAPI:
         print_debug(f"Sending spawn request for machine_id={machine_id}")
         self.client.post("/vm/spawn", json={"machine_id": machine_id})
 
-        # Poll for the instance details including IP
-        # Machines can take time to spawn, especially non-release arena boxes
-        print_debug(f"Polling for IP assignment (max_retries={max_retries}, retry_delay={retry_delay}s)")
+        # Poll for the instance details including IP.
+        # Use isSpawning as the primary completion signal (same as htb-operator):
+        # exit as soon as isSpawning=False, then fall back to the machine profile
+        # endpoint if the active-machine response doesn't have an IP yet.
+        print_debug(f"Polling for spawn completion (max_retries={max_retries}, retry_delay={retry_delay}s)")
         for attempt in range(max_retries):
             active_machines = self.get_active_machines()
 
             # Find the spawned machine in active instances
             for instance in active_machines:
                 if instance.machine_id == machine_id:
-                    # Check if we have an IP
                     if instance.ip:
+                        # IP is already present — we're done
                         print_debug(f"IP assigned: {instance.ip} (poll attempt {attempt + 1}/{max_retries})")
                         return instance
-                    # Found the instance but no IP yet, continue polling
-                    print_debug(f"Machine found in active list but no IP yet (poll attempt {attempt + 1}/{max_retries})")
+                    if not instance.is_spawning:
+                        # Spawning finished but IP not yet in active response.
+                        # Fall back to machine profile endpoint (mirrors htb-operator behaviour).
+                        print_debug(f"isSpawning=False but no IP in active response, checking machine profile (poll attempt {attempt + 1}/{max_retries})")
+                        try:
+                            machine = self.get_machine(machine_id)
+                            if machine.ip:
+                                instance.ip = machine.ip
+                                print_debug(f"IP resolved via profile: {instance.ip}")
+                                return instance
+                        except Exception as e:
+                            print_debug(f"Profile lookup failed: {e}")
+                        # Profile also had no IP yet — keep polling
+                    else:
+                        print_debug(f"isSpawning=True, no IP yet (poll attempt {attempt + 1}/{max_retries})")
                     break
 
             # Wait before next retry (except on last attempt)
@@ -349,7 +364,6 @@ class MachineAPI:
 
         # If we get here, we didn't get an IP in time
         print_debug(f"IP not assigned after {max_retries} attempts, doing final check")
-        # Return what we have (might be empty IP)
         active_machines = self.get_active_machines()
         for instance in active_machines:
             if instance.machine_id == machine_id:
@@ -358,7 +372,6 @@ class MachineAPI:
 
         # Fallback if not found in active machines (shouldn't happen)
         print_debug("Machine not found in active list at all, returning empty instance")
-        # Return minimal instance data
         return MachineInstance(
             id=0,
             machine_id=machine_id,
@@ -437,11 +450,14 @@ class MachineAPI:
             if ip is None:
                 ip = ""
 
+            is_spawning = item.get("isSpawning", False)
+
             instance_data = {
                 "id": item.get("id", 0),
                 "machine_id": item.get("id", 0),
                 "machine_name": item.get("name", ""),
                 "ip": ip,
+                "is_spawning": is_spawning,
                 "vpn_server_id": item.get("vpn_server_id"),
             }
 
