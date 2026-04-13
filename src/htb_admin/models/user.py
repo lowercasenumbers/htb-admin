@@ -8,7 +8,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 class User(BaseModel):
     """User model representing an HTB user."""
 
-    model_config = ConfigDict(extra='ignore')  # Ignore extra fields from API
+    model_config = ConfigDict(extra="ignore")  # Ignore extra fields from API
 
     id: int
     name: str
@@ -40,7 +40,7 @@ class User(BaseModel):
 class CreatedMachine(BaseModel):
     """Machine created by a user."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str
@@ -54,7 +54,7 @@ class CreatedMachine(BaseModel):
 class CreatedChallenge(BaseModel):
     """Challenge created by a user."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str
@@ -67,7 +67,7 @@ class CreatedChallenge(BaseModel):
 class CreatedSherlock(BaseModel):
     """Sherlock created by a user."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     name: str
@@ -78,7 +78,7 @@ class CreatedSherlock(BaseModel):
 class UserWriteup(BaseModel):
     """Writeup by a user."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     id: int
     machine_id: int | None = None
@@ -92,7 +92,7 @@ class UserWriteup(BaseModel):
 class UserContent(BaseModel):
     """Content created by a user."""
 
-    model_config = ConfigDict(extra='ignore')
+    model_config = ConfigDict(extra="ignore")
 
     machines: list[CreatedMachine] = []
     challenges: list[CreatedChallenge] = []

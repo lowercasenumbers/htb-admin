@@ -1,5 +1,6 @@
 """Challenge management commands."""
 
+import json
 import time
 from pathlib import Path
 
@@ -24,6 +25,7 @@ def list_challenges(
     category: str | None = typer.Option(None, "--category", "-c", help="Filter by category"),
     retired: bool = typer.Option(False, "--retired", "-r", help="Include retired challenges"),
     limit: int | None = typer.Option(None, "--limit", "-l", help="Maximum number to show"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """List available challenges."""
     try:
@@ -47,8 +49,13 @@ def list_challenges(
                 print_warning("No challenges found")
                 return
 
+            if output == "json":
+                print(json.dumps([c.model_dump() for c in challenges], indent=2, default=str))
+                return
+
             # Import here to avoid circular imports
             from htb_admin.utils.formatters import print_challenge_table
+
             print_challenge_table(challenges)
 
     except HTBAuthenticationError:
@@ -63,6 +70,7 @@ def list_challenges(
 def info(
     challenge_name: str = typer.Argument(..., help="Challenge name"),
     debug: bool = typer.Option(False, "--debug", help="Show raw API response"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Show challenge details."""
     try:
@@ -75,7 +83,7 @@ def info(
                 console=console,
                 transient=True,
             ) as progress:
-                progress.add_task(description=f"Fetching challenge info...", total=None)
+                progress.add_task(description="Fetching challenge info...", total=None)
 
                 # Try by ID first if numeric
                 challenge = None
@@ -97,8 +105,13 @@ def info(
                 console.print(raw_data)
                 return
 
+            if output == "json":
+                print(json.dumps(challenge.model_dump(), indent=2, default=str))
+                return
+
             # Import here to avoid circular imports
             from htb_admin.utils.formatters import print_challenge_info
+
             print_challenge_info(challenge)
 
     except HTBAuthenticationError:
@@ -173,7 +186,7 @@ def download(
                     transient=True,
                 ) as progress:
                     progress.add_task(description="Extracting files...", total=None)
-                    with zipfile.ZipFile(output_path, 'r') as zf:
+                    with zipfile.ZipFile(output_path, "r") as zf:
                         zf.extractall(extract_dir, pwd=b"hackthebox")
 
                 # Remove ZIP after extraction
@@ -194,15 +207,27 @@ def download(
 
 @app.command(name="start")
 def start(
-    challenge_name: str | None = typer.Argument(None, help="Challenge name (optional if --release)"),
-    wait_release: bool = typer.Option(False, "--release", "--wait-release", help="Target the upcoming release: auto-detect the unreleased challenge and wait for its release time"),
-    release_time: str | None = typer.Option(None, "--release-time", help="Manual release time override"),
+    challenge_name: str | None = typer.Argument(
+        None, help="Challenge name (optional if --release)"
+    ),
+    wait_release: bool = typer.Option(
+        False,
+        "--release",
+        "--wait-release",
+        help="Target the upcoming release: auto-detect the unreleased challenge and wait for its release time",
+    ),
+    release_time: str | None = typer.Option(
+        None, "--release-time", help="Manual release time override"
+    ),
     daemon: bool = typer.Option(False, "--daemon", "-d", help="Run in background mode"),
 ) -> None:
     """Start a challenge Docker instance."""
     import sys
+
     if "--wait-release" in sys.argv:
-        print_warning("--wait-release is deprecated; use --release instead. The old flag will be removed in a future release.")
+        print_warning(
+            "--wait-release is deprecated; use --release instead. The old flag will be removed in a future release."
+        )
 
     try:
         with HTBClient() as client:
@@ -319,7 +344,7 @@ def start(
             if last_error:
                 raise last_error
 
-            print_success(f"Challenge instance started!")
+            print_success("Challenge instance started!")
             if instance.connection_string:
                 console.print(f"  [cyan]Connect to:[/cyan] {instance.connection_string}")
             elif instance.ip:
@@ -475,6 +500,7 @@ def categories() -> None:
                 return
 
             from rich.table import Table
+
             table = Table(title="Challenge Categories")
             table.add_column("Name", style="cyan")
             table.add_column("Challenges", style="green", justify="right")

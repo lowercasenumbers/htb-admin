@@ -3,12 +3,16 @@
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from rich.live import Live
 from rich.table import Table
 
 from htb_admin.utils.formatters import format_datetime_local, print_debug
+
+if TYPE_CHECKING:
+    from htb_admin.models.machine import Machine
 
 console = Console()
 
@@ -53,7 +57,9 @@ class ReleaseScheduler:
 
         # Check if release time is in the past
         if release_time <= now:
-            print_debug(f"Release time {release_time.isoformat()} is in the past, spawning immediately")
+            print_debug(
+                f"Release time {release_time.isoformat()} is in the past, spawning immediately"
+            )
             console.print(
                 "[yellow]Warning:[/yellow] Release time is in the past. Spawning immediately..."
             )
@@ -61,7 +67,9 @@ class ReleaseScheduler:
 
         # Calculate time until release
         time_until_release = (release_time - now).total_seconds()
-        print_debug(f"Time until release: {self._format_duration(time_until_release)} ({time_until_release:.0f}s)")
+        print_debug(
+            f"Time until release: {self._format_duration(time_until_release)} ({time_until_release:.0f}s)"
+        )
 
         # Convert to user's configured timezone for display
         local_time_str = format_datetime_local(release_time)
@@ -73,7 +81,9 @@ class ReleaseScheduler:
         if daemon:
             # Background mode - just sleep
             print_debug(f"Daemon mode: sleeping {time_until_release:.0f}s until release")
-            console.print(f"[dim]Running in background mode. Waiting {self._format_duration(time_until_release)}...[/dim]")
+            console.print(
+                f"[dim]Running in background mode. Waiting {self._format_duration(time_until_release)}...[/dim]"
+            )
             time.sleep(time_until_release)
             return True
 
@@ -97,7 +107,11 @@ class ReleaseScheduler:
             machine_name: Name of machine being released
             release_time: UTC datetime when machine will be released
         """
-        with Live(self._generate_countdown_table(machine_name, release_time), console=console, refresh_per_second=2) as live:
+        with Live(
+            self._generate_countdown_table(machine_name, release_time),
+            console=console,
+            refresh_per_second=2,
+        ) as live:
             while True:
                 now = datetime.now(timezone.utc)
                 remaining = (release_time - now).total_seconds()
@@ -113,7 +127,9 @@ class ReleaseScheduler:
                 time.sleep(0.5)
 
         # Show final message
-        console.print(f"\n[bold green]Release time reached! Spawning {machine_name}...[/bold green]\n")
+        console.print(
+            f"\n[bold green]Release time reached! Spawning {machine_name}...[/bold green]\n"
+        )
 
     def _generate_countdown_table(self, machine_name: str, release_time: datetime) -> Table:
         """
@@ -249,7 +265,9 @@ def get_release_time_from_api(machine: "Machine") -> datetime | None:
     # Check for release_date field (used by Sherlock model)
     if hasattr(machine, "release_date") and machine.release_date:
         release_value = machine.release_date
-        print_debug(f"Found 'release_date' field: {release_value} (type={type(release_value).__name__})")
+        print_debug(
+            f"Found 'release_date' field: {release_value} (type={type(release_value).__name__})"
+        )
         if isinstance(release_value, datetime):
             if release_value.tzinfo is None:
                 return release_value.replace(tzinfo=timezone.utc)

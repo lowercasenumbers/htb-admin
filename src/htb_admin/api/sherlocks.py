@@ -65,7 +65,8 @@ class SherlockAPI:
         if category:
             category_lower = category.lower()
             sherlocks = [
-                s for s in sherlocks
+                s
+                for s in sherlocks
                 if s.category_name and s.category_name.lower() == category_lower
             ]
 
@@ -294,7 +295,7 @@ class SherlockAPI:
                 # Pre-signed/external — use bare client, no auth header.
                 base_url = str(self.client.base_url).rstrip("/")
                 if download_url.startswith(base_url):
-                    relative_endpoint = download_url[len(base_url):]
+                    relative_endpoint = download_url[len(base_url) :]
                 else:
                     external_url = download_url
                     relative_endpoint = None
@@ -331,7 +332,7 @@ class SherlockAPI:
             # Determine filename from headers or use sherlock name
             content_disposition = response.headers.get("content-disposition", "")
             if "filename=" in content_disposition:
-                filename = content_disposition.split("filename=")[1].strip('"\'')
+                filename = content_disposition.split("filename=")[1].strip("\"'")
             else:
                 filename = f"{sherlock.name}.zip"
 

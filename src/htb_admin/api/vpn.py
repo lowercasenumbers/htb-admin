@@ -37,13 +37,13 @@ class VPNAPI:
 
             options = inner_data.get("options", {})
             if isinstance(options, dict):
-                for region, region_data in options.items():
+                for _region, region_data in options.items():
                     if isinstance(region_data, dict):
-                        for server_type, type_data in region_data.items():
+                        for _server_type, type_data in region_data.items():
                             if isinstance(type_data, dict):
                                 servers_dict = type_data.get("servers", {})
                                 if isinstance(servers_dict, dict):
-                                    for server_id, server_data in servers_dict.items():
+                                    for _server_id, server_data in servers_dict.items():
                                         server = self._parse_server(server_data)
                                         if server:
                                             available_servers.append(server)
@@ -84,6 +84,7 @@ class VPNAPI:
             except Exception:
                 msg = "Unknown error"
             from htb_admin.api.client import HTBAPIError
+
             raise HTBAPIError(f"OVPN download failed: {msg[:200]}")
 
         return content
@@ -166,13 +167,13 @@ class VPNAPI:
             # Structure: options -> region (EU/US/etc) -> server_type -> servers -> id -> server_data
             options = inner_data.get("options", {})
             if isinstance(options, dict):
-                for region, region_data in options.items():
+                for _region, region_data in options.items():
                     if isinstance(region_data, dict):
-                        for server_type, type_data in region_data.items():
+                        for _server_type, type_data in region_data.items():
                             if isinstance(type_data, dict):
                                 servers_dict = type_data.get("servers", {})
                                 if isinstance(servers_dict, dict):
-                                    for server_id, server_data in servers_dict.items():
+                                    for _server_id, server_data in servers_dict.items():
                                         server = self._parse_server(server_data)
                                         if server:
                                             available_servers.append(server)

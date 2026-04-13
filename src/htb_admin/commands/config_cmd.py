@@ -1,6 +1,5 @@
 """Configuration management commands."""
 
-
 from typing import Any
 
 import typer

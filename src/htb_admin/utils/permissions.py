@@ -20,6 +20,7 @@ def has_root_permissions() -> bool:
     elif system == "Windows":
         try:
             import ctypes
+
             return ctypes.windll.shell32.IsUserAnAdmin() != 0
         except Exception:
             return False
@@ -115,12 +116,7 @@ def elevate_privileges() -> None:
 
             # Use ShellExecute with "runas" to trigger UAC
             ret = ctypes.windll.shell32.ShellExecuteW(
-                None,
-                "runas",
-                sys.executable,
-                params,
-                None,
-                1  # SW_SHOWNORMAL
+                None, "runas", sys.executable, params, None, 1  # SW_SHOWNORMAL
             )
 
             # If ShellExecute succeeded, exit this process

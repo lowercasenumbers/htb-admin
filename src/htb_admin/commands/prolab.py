@@ -1,5 +1,7 @@
 """ProLab management commands."""
 
+import json
+
 import typer
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -50,9 +52,8 @@ def _resolve_prolab_name(provided_name: str | None) -> str:
 
 @app.command("list")
 def list_prolabs(
-    active_only: bool = typer.Option(
-        False, "--active", "-a", help="Show only active prolabs"
-    ),
+    active_only: bool = typer.Option(False, "--active", "-a", help="Show only active prolabs"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """List available prolabs."""
     try:
@@ -74,6 +75,10 @@ def list_prolabs(
             # Filter if requested
             if active_only:
                 prolabs = [p for p in prolabs if p.is_active]
+
+            if output == "json":
+                print(json.dumps([p.model_dump() for p in prolabs], indent=2, default=str))
+                return
 
             print_prolab_table(prolabs)
 
@@ -120,8 +125,11 @@ def active() -> None:
 
 @app.command()
 def info(
-    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
+    prolab_name_or_id: str | None = typer.Argument(
+        None, help="ProLab name or ID (optional, uses active prolab if not specified)"
+    ),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display detailed prolab information."""
     try:
@@ -172,11 +180,13 @@ def info(
                 prolab_id = base_prolab.id
                 prolab = prolab_api.get_prolab_detailed(prolab_id, base_prolab=base_prolab)
 
+            if output == "json":
+                print(json.dumps(prolab.model_dump(), indent=2, default=str))
+                return
+
             print_prolab_info(prolab, debug=debug)
 
             if debug:
-                import json
-
                 console.print("\n[cyan]Raw API Response:[/cyan]")
                 raw_data = client.get(f"/prolab/{prolab_id}/info")
                 console.print(json.dumps(raw_data, indent=2, default=str))
@@ -195,7 +205,9 @@ def info(
 
 @app.command()
 def status(
-    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
+    prolab_name_or_id: str | None = typer.Argument(
+        None, help="ProLab name or ID (optional, uses active prolab if not specified)"
+    ),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
 ) -> None:
     """Display your status and progress in a prolab."""
@@ -267,10 +279,10 @@ def status(
 
 @app.command()
 def reset(
-    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
-    confirm: bool = typer.Option(
-        False, "--yes", "-y", help="Skip confirmation prompt"
+    prolab_name_or_id: str | None = typer.Argument(
+        None, help="ProLab name or ID (optional, uses active prolab if not specified)"
     ),
+    confirm: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
 ) -> None:
     """Request a reset for a prolab."""
     try:
@@ -348,7 +360,9 @@ def reset(
 @app.command()
 def submit(
     flag: str = typer.Argument(..., help="Flag to submit"),
-    prolab_name_or_id: str | None = typer.Argument(None, help="ProLab name or ID (optional, uses active prolab if not specified)"),
+    prolab_name_or_id: str | None = typer.Argument(
+        None, help="ProLab name or ID (optional, uses active prolab if not specified)"
+    ),
 ) -> None:
     """Submit a flag for a prolab."""
     try:
@@ -395,9 +409,7 @@ def submit(
                 TextColumn("[progress.description]{task.description}"),
                 console=console,
             ) as progress:
-                progress.add_task(
-                    description=f"Submitting flag for {prolab.name}...", total=None
-                )
+                progress.add_task(description=f"Submitting flag for {prolab.name}...", total=None)
                 success, message, flag_name = prolab_api.submit_flag(prolab_id, flag)
 
             if success:

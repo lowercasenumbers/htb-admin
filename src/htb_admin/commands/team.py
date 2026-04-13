@@ -25,6 +25,7 @@ app = typer.Typer(
 def info(
     team_name_or_id: str = typer.Argument(..., help="Team name or ID"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display detailed team information."""
     try:
@@ -46,7 +47,9 @@ def info(
                     TextColumn("[progress.description]{task.description}"),
                     console=console,
                 ) as progress:
-                    progress.add_task(description=f"Fetching team info for ID {team_id}...", total=None)
+                    progress.add_task(
+                        description=f"Fetching team info for ID {team_id}...", total=None
+                    )
                     team_obj = team_api.get_team_by_id(team_id)
             else:
                 if debug:
@@ -57,7 +60,9 @@ def info(
                     TextColumn("[progress.description]{task.description}"),
                     console=console,
                 ) as progress:
-                    progress.add_task(description=f"Searching for team '{team_name_or_id}'...", total=None)
+                    progress.add_task(
+                        description=f"Searching for team '{team_name_or_id}'...", total=None
+                    )
                     team_obj = team_api.search_team(team_name_or_id)
 
                 if not team_obj:
@@ -83,6 +88,10 @@ def info(
 
                     raise typer.Exit(1)
 
+            if output == "json":
+                print(json.dumps(team_obj.model_dump(), indent=2, default=str))
+                return
+
             # Print detailed information
             print_team_info(team_obj)
 
@@ -99,5 +108,6 @@ def info(
         print_error(f"Failed to get team info: {str(e)}")
         if debug:
             import traceback
+
             console.print(traceback.format_exc())
         raise typer.Exit(1)

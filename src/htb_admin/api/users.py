@@ -1,7 +1,5 @@
 """User API endpoints."""
 
-from typing import Any
-
 from htb_admin.api.client import HTBClient
 from htb_admin.models.user import User, UserContent
 from htb_admin.utils.formatters import print_debug

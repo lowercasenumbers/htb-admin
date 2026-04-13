@@ -159,7 +159,7 @@ class TestReleaseScheduler:
 
         assert "25h" in result
 
-    @patch('htb_admin.utils.scheduler.console')
+    @patch("htb_admin.utils.scheduler.console")
     def test_wait_for_past_release_time(self, mock_console, past_time):
         """Test that past release time spawns immediately."""
         scheduler = ReleaseScheduler(past_time)
@@ -170,8 +170,8 @@ class TestReleaseScheduler:
         # Should print warning about past time
         assert mock_console.print.called
 
-    @patch('htb_admin.utils.scheduler.time.sleep')
-    @patch('htb_admin.utils.scheduler.console')
+    @patch("htb_admin.utils.scheduler.time.sleep")
+    @patch("htb_admin.utils.scheduler.console")
     def test_wait_for_release_daemon_mode(self, mock_console, mock_sleep):
         """Test daemon mode (background) waiting."""
         # Set release time 5 seconds in the future
@@ -204,7 +204,7 @@ class TestReleaseScheduler:
         # Should convert to UTC aware datetime internally
         assert scheduler.release_time.tzinfo is None  # Original is stored as-is
 
-    @patch('htb_admin.utils.scheduler.console')
+    @patch("htb_admin.utils.scheduler.console")
     def test_wait_for_release_immediate(self, mock_console):
         """Test immediate spawn when release time is now or past."""
         past_time = datetime.now(timezone.utc) - timedelta(seconds=1)

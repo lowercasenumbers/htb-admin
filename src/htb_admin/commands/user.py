@@ -27,6 +27,7 @@ app = typer.Typer(
 def info(
     username: str | None = typer.Argument(None, help="Username (leave empty for current user)"),
     debug: bool = typer.Option(False, "--debug", help="Show debug information"),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json"),
 ) -> None:
     """Display user information."""
     try:
@@ -39,7 +40,9 @@ def info(
                 console=console,
             ) as progress:
                 if username:
-                    progress.add_task(description=f"Fetching user info for '{username}'...", total=None)
+                    progress.add_task(
+                        description=f"Fetching user info for '{username}'...", total=None
+                    )
 
                     # Try to search for user
                     user_obj = user_api.search_user(username)
@@ -74,6 +77,13 @@ def info(
                     progress.add_task(description="Fetching your user info...", total=None)
                     user_obj = user_api.get_current_user()
 
+            if output == "json":
+                data = user_obj.model_dump()
+                user_content = user_api.get_user_content(user_obj.id)
+                data["content"] = user_content.model_dump() if user_content else None
+                print(json.dumps(data, indent=2, default=str))
+                return
+
             print_user_info(user_obj)
 
             # Fetch and display created content
@@ -88,5 +98,6 @@ def info(
         print_error(f"Failed to get user info: {str(e)}")
         if debug:
             import traceback
+
             console.print(traceback.format_exc())
         raise typer.Exit(1)

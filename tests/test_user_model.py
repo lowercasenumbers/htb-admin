@@ -1,6 +1,5 @@
 """Tests for User model."""
 
-
 from htb_admin.models.user import User
 
 

@@ -1,12 +1,10 @@
 """HTB API client."""
 
-
+import json as json_mod
 import logging
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
-
-import json as json_mod
 
 import httpx
 
@@ -85,7 +83,7 @@ class HTBClient:
         retries: int = 3,
         backoff_base: float = 2.0,
         backoff_max: float = 30.0,
-        **kwargs  # type: ignore
+        **kwargs,  # type: ignore
     ) -> dict:  # type: ignore
         """
         Make an API request with automatic retry for transient failures.
@@ -117,7 +115,9 @@ class HTBClient:
             full_url = f"{self.base_url}{endpoint}"
             redacted_token = self.token[:8] + "..." if self.token else "None"
             print_debug(f"--> {method} {full_url}")
-            print_debug(f"    Headers: Authorization=Bearer {redacted_token}, Content-Type=application/json, User-Agent=htb-admin/0.1.0")
+            print_debug(
+                f"    Headers: Authorization=Bearer {redacted_token}, Content-Type=application/json, User-Agent=htb-admin/0.1.0"
+            )
             if "json" in kwargs:
                 print_debug(f"    Body: {json_mod.dumps(kwargs['json'])}")
             if "params" in kwargs:
@@ -173,12 +173,18 @@ class HTBClient:
 
             # Retry with backoff if we have attempts left
             if attempt < retries:
-                delay = min(backoff_base * (2 ** attempt), backoff_max)
+                delay = min(backoff_base * (2**attempt), backoff_max)
                 if debug:
-                    print_debug(f"    Retrying {method} {endpoint} (attempt {attempt + 1}/{retries}) in {delay:.1f}s...")
+                    print_debug(
+                        f"    Retrying {method} {endpoint} (attempt {attempt + 1}/{retries}) in {delay:.1f}s..."
+                    )
                 logger.debug(
                     "Retrying %s %s (attempt %d/%d) in %.1fs",
-                    method, endpoint, attempt + 1, retries, delay,
+                    method,
+                    endpoint,
+                    attempt + 1,
+                    retries,
+                    delay,
                 )
                 time.sleep(delay)
 
@@ -248,9 +254,7 @@ class HTBClient:
                 raise HTBNotFoundError(f"Resource not found: {endpoint}")
             elif response.status_code >= 400:
                 body = response.read().decode(errors="replace")
-                raise HTBAPIError(
-                    f"API request failed with status {response.status_code}: {body}"
-                )
+                raise HTBAPIError(f"API request failed with status {response.status_code}: {body}")
             yield response
 
     def post(self, endpoint: str, **kwargs) -> dict:  # type: ignore
