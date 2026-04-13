@@ -3,7 +3,6 @@
 from datetime import datetime
 
 from htb_admin.api.client import HTBClient
-from htb_admin.api.vpn import VPNAPI
 from htb_admin.models.machine import Machine, MachineInstance
 from htb_admin.utils.formatters import print_debug
 from htb_admin.utils.vpn_detector import detect_vpn_connection
@@ -475,7 +474,7 @@ class MachineAPI:
                         instance_data["expires_at"] = datetime.fromisoformat(
                             expires_str.replace("Z", "+00:00")
                         )
-                    except:
+                    except (ValueError, TypeError):
                         pass
 
             instances.append(MachineInstance(**instance_data))

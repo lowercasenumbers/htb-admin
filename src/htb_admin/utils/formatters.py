@@ -1053,8 +1053,6 @@ def print_prolab_info(prolab: Any, debug: bool = False) -> None:
         if prolab.progress:
             ownership = prolab.progress.ownership
 
-        # Progress bar
-        progress_pct = ownership / 100.0 if ownership <= 100 else ownership / 100.0
         progress_bar = ProgressBar(total=100, completed=ownership, width=40)
 
         progress_info.add_row("Completion:", progress_bar)

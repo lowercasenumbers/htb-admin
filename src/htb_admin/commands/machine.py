@@ -547,7 +547,7 @@ def reset(
                 TextColumn("[progress.description]{task.description}"),
                 console=console,
             ) as progress:
-                task = progress.add_task(description="Waiting for machine to come back up...", total=None)
+                progress.add_task(description="Waiting for machine to come back up...", total=None)
 
                 for attempt in range(max_retries):
                     active_machines = machine_api.get_active_machines()

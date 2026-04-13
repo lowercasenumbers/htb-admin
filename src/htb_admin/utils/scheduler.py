@@ -3,12 +3,16 @@
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from rich.live import Live
 from rich.table import Table
 
 from htb_admin.utils.formatters import format_datetime_local, print_debug
+
+if TYPE_CHECKING:
+    from htb_admin.models.machine import Machine
 
 console = Console()
 
