@@ -1158,9 +1158,9 @@ def print_prolab_info(prolab: Any, debug: bool = False) -> None:
     # Entry Points Panel
     if prolab.entry_points:
         if isinstance(prolab.entry_points, list):
-            entry_points_str = "\n".join(prolab.entry_points)
+            entry_points_str = "\n".join(str(e) for e in prolab.entry_points)
         else:
-            entry_points_str = prolab.entry_points
+            entry_points_str = str(prolab.entry_points)
         console.print(
             Panel(entry_points_str, title="[bold]Entry Points[/bold]", border_style="yellow")
         )

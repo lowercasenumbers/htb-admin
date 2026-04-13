@@ -119,7 +119,7 @@ class MachineInstance(BaseModel):
     id: int
     machine_id: int
     machine_name: str
-    ip: str
+    ip: str | None = None
     is_spawning: bool = False
     expires_at: datetime | None = None
     spawned_at: datetime | None = None

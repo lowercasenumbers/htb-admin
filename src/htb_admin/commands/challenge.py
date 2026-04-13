@@ -455,7 +455,9 @@ def submit(
 
             # Validate difficulty
             if difficulty < 10 or difficulty > 100 or difficulty % 10 != 0:
-                print_error("Difficulty must be 10-100 in multiples of 10")
+                print_error(
+                    "Difficulty must be a multiple of 10 between 10 and 100 (e.g. 10, 20, ... 100)"
+                )
                 raise typer.Exit(1)
 
             # Submit flag

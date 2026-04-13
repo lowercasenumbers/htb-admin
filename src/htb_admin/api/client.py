@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 import httpx
 
+from htb_admin import __version__
 from htb_admin.config import get_api_token, load_config
 from htb_admin.utils.formatters import is_debug_enabled, print_debug
 
@@ -60,7 +61,7 @@ class HTBClient:
             headers={
                 "Authorization": f"Bearer {self.token}",
                 "Content-Type": "application/json",
-                "User-Agent": "htb-admin/0.1.0",
+                "User-Agent": f"htb-admin/{__version__}",
             },
         )
 

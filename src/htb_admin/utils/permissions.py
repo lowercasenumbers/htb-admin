@@ -28,33 +28,6 @@ def has_root_permissions() -> bool:
         return False
 
 
-def can_modify_hosts_file() -> bool:
-    """
-    Check if we can modify the hosts file.
-
-    Returns:
-        True if hosts file is writable, False otherwise
-    """
-    system = platform.system()
-
-    if system in ("Linux", "Darwin"):
-        hosts_file = "/etc/hosts"
-    elif system == "Windows":
-        hosts_file = r"C:\Windows\System32\drivers\etc\hosts"
-    else:
-        return False
-
-    # Check if we have root permissions
-    if has_root_permissions():
-        return True
-
-    # Check if the file is writable (unlikely without root)
-    try:
-        return os.access(hosts_file, os.W_OK)
-    except Exception:
-        return False
-
-
 def _build_sudo_env() -> dict:
     """Build an environment dict suitable for sudo -E subprocess calls."""
     env = os.environ.copy()

@@ -1,6 +1,7 @@
 """Sherlock API endpoints."""
 
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 
@@ -294,7 +295,7 @@ class SherlockAPI:
             if download_url.startswith("http://") or download_url.startswith("https://"):
                 # Pre-signed/external — use bare client, no auth header.
                 base_url = str(self.client.base_url).rstrip("/")
-                if download_url.startswith(base_url):
+                if urlparse(download_url).netloc == urlparse(base_url).netloc:
                     relative_endpoint = download_url[len(base_url) :]
                 else:
                     external_url = download_url
