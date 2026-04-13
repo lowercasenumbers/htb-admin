@@ -373,7 +373,14 @@ def start(
                     except Exception as e:
                         print_error(f"Failed to update hosts file: {str(e)}")
 
-            # Run --run hook — always fires after hosts update attempt
+            # Run hooks — always fire after hosts update attempt
+            if config.hooks.enabled and config.hooks.post_spawn:
+                execute_hook(
+                    config.hooks.post_spawn,
+                    env_vars=hook_env,
+                    timeout=config.hooks.timeout,
+                    hook_name="post_spawn hook",
+                )
             if run_hook:
                 execute_hook(
                     run_hook,

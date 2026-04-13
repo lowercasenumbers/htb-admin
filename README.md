@@ -654,6 +654,83 @@ project:
 
 ---
 
+## Hooks
+
+Hooks let you run shell commands automatically at lifecycle events. All hooks receive a standard set of environment variables describing the machine.
+
+### Environment Variables
+
+| Variable | Description | Example |
+|---|---|---|
+| `HTB_MACHINE_NAME` | Machine name | `Lame` |
+| `HTB_MACHINE_IP` | Assigned IP address | `10.10.11.42` |
+| `HTB_HOSTNAME` | `.htb` hostname | `lame.htb` |
+| `HTB_MACHINE_OS` | Operating system | `Linux` |
+| `HTB_MACHINE_DIFFICULTY` | Difficulty rating | `Easy` |
+
+`post_submit` hooks also receive:
+
+| Variable | Description |
+|---|---|
+| `HTB_FLAG` | The accepted flag value |
+
+### Hook Events
+
+| Event | When it fires | Config key |
+|---|---|---|
+| `post_spawn` | After machine starts and IP is assigned, after `/etc/hosts` is updated | `hooks.post_spawn` |
+| `pre_stop` | Before a machine is stopped | `hooks.pre_stop` |
+| `post_submit` | After a flag is accepted | `hooks.post_submit` |
+
+### Configuration
+
+```yaml
+hooks:
+  enabled: true
+  post_spawn: "notify-send 'HTB' '$HTB_MACHINE_NAME is up at $HTB_MACHINE_IP'"
+  pre_stop: "~/htb/scripts/backup-notes.sh"
+  post_submit: "echo '$HTB_FLAG' >> ~/htb/flags.txt"
+  timeout: 300   # seconds before a hook is killed
+```
+
+### One-off Hook with `--run`
+
+Run a command once for the current `machine start` without touching the config:
+
+```bash
+sudo htb-admin machine start Lame --run "rustscan -a \$HTB_MACHINE_IP -- -sV"
+```
+
+The `--run` command fires after `/etc/hosts` is updated, so you can use `$HTB_HOSTNAME` in your script:
+
+```bash
+sudo htb-admin machine start Lame --run "nmap -sV \$HTB_HOSTNAME"
+```
+
+Both `hooks.post_spawn` (from config) and `--run` fire on the same start — config hook first, then `--run`.
+
+### Examples
+
+**Auto-scan on spawn:**
+```yaml
+hooks:
+  post_spawn: "nmap -sC -sV -oA ~/htb/machines/$HTB_MACHINE_NAME/nmap/initial $HTB_MACHINE_IP"
+```
+
+**Backup notes before stopping:**
+```yaml
+hooks:
+  pre_stop: "tar czf ~/htb/machines/$HTB_MACHINE_NAME/notes-backup.tar.gz ~/htb/machines/$HTB_MACHINE_NAME/notes/"
+```
+
+**Log submitted flags:**
+```yaml
+hooks:
+  post_submit: "echo \"$(date -u) $HTB_MACHINE_NAME $HTB_FLAG\" >> ~/htb/flags.log"
+```
+
+---
+
 ## Competitive Mode
 
 For competitive users who want to start machines exactly at release time.
