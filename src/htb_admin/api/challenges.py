@@ -230,8 +230,9 @@ class ChallengeAPI:
         """
         import time
 
-        # Start the instance
-        data = self.client.post("/challenge/start", json={"challenge_id": challenge_id})
+        # Start the instance — endpoint discovered from HTB frontend JS:
+        # POST /challenge/start/vm/{id} with no body, ID in the URL path
+        data = self.client.post(f"/challenge/start/vm/{challenge_id}")
         instance_id = data.get("id", 0)
 
         # Poll for the instance to be ready with IP/port
@@ -291,7 +292,7 @@ class ChallengeAPI:
         Returns:
             True if successful
         """
-        self.client.post("/challenge/stop", json={"challenge_id": challenge_id})
+        self.client.post(f"/challenge/stop/vm/{challenge_id}")
         return True
 
     def submit_flag(
