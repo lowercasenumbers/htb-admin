@@ -298,7 +298,7 @@ class ChallengeAPI:
         self,
         challenge_id: int,
         flag: str,
-        difficulty: int = 50,
+        difficulty: int | None = None,
     ) -> tuple[bool, str]:
         """
         Submit a flag for a challenge.
@@ -306,23 +306,17 @@ class ChallengeAPI:
         Args:
             challenge_id: Challenge ID
             flag: Flag value
-            difficulty: Difficulty rating (10-100, multiples of 10)
+            difficulty: Optional difficulty rating (10-100, multiples of 10)
 
         Returns:
             Tuple of (success, message)
         """
-        data = self.client.post(
-            "/challenge/own",
-            json={
-                "challenge_id": challenge_id,
-                "flag": flag,
-                "difficulty": difficulty,
-            },
-        )
+        payload: dict = {"challenge_id": challenge_id, "flag": flag}
+        if difficulty is not None:
+            payload["difficulty"] = difficulty
 
-        # HTB API may return success in various ways. We deliberately don't
-        # sniff the message text — a localised or differently-worded server
-        # reply could falsely match (or miss) "congratulations".
+        data = self.client.post("/challenge/own", json=payload)
+
         success = (
             data.get("success", False)
             or data.get("correct", False)
@@ -330,6 +324,11 @@ class ChallengeAPI:
             or data.get("status") in ("success", "correct")
         )
         message = data.get("message", "Flag submitted")
+
+        # Fallback: treat "congratulations" in the message as a success indicator
+        # when all structured fields fail (e.g. API returns success=0 on first solve).
+        if not success and "congratulations" in message.lower():
+            success = True
 
         return success, message
 
