@@ -423,7 +423,9 @@ def stop(
 def submit(
     challenge_name: str = typer.Argument(..., help="Challenge name"),
     flag: str = typer.Argument(..., help="Flag to submit"),
-    difficulty: int = typer.Option(50, "--difficulty", "-d", help="Difficulty rating (10-100)"),
+    difficulty: int | None = typer.Option(
+        None, "--difficulty", "-d", help="Difficulty rating (10-100, optional)"
+    ),
 ) -> None:
     """Submit a flag for a challenge."""
     try:
@@ -453,8 +455,8 @@ def submit(
                 print_error(f"Challenge not found: {challenge_name}")
                 raise typer.Exit(1)
 
-            # Validate difficulty
-            if difficulty < 10 or difficulty > 100 or difficulty % 10 != 0:
+            # Validate difficulty only when explicitly provided
+            if difficulty is not None and (difficulty < 10 or difficulty > 100 or difficulty % 10 != 0):
                 print_error(
                     "Difficulty must be a multiple of 10 between 10 and 100 (e.g. 10, 20, ... 100)"
                 )
