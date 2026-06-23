@@ -2,6 +2,7 @@
 
 import json as json_mod
 import logging
+import re
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -84,6 +85,7 @@ class HTBClient:
         retries: int = 3,
         backoff_base: float = 2.0,
         backoff_max: float = 30.0,
+        api_version: str | None = None,
         **kwargs,  # type: ignore
     ) -> dict:  # type: ignore
         """
@@ -111,9 +113,16 @@ class HTBClient:
         last_error: Exception | None = None
         debug = is_debug_enabled()
 
+        # Build the actual URL, substituting the API version if requested
+        if api_version:
+            versioned_base = re.sub(r"v\d+", api_version, self.base_url)
+            actual_url = versioned_base + endpoint
+        else:
+            actual_url = endpoint
+
         # Log request details
         if debug:
-            full_url = f"{self.base_url}{endpoint}"
+            full_url = actual_url if api_version else f"{self.base_url}{endpoint}"
             redacted_token = self.token[:8] + "..." if self.token else "None"
             print_debug(f"--> {method} {full_url}")
             print_debug(
@@ -127,7 +136,7 @@ class HTBClient:
         for attempt in range(1 + retries):
             try:
                 request_start = time.monotonic()
-                response = self.client.request(method, endpoint, **kwargs)
+                response = self.client.request(method, actual_url, **kwargs)
                 elapsed = time.monotonic() - request_start
 
                 # Log response

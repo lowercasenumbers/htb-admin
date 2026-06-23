@@ -526,7 +526,7 @@ class MachineAPI:
         if difficulty is not None:
             payload["difficulty"] = difficulty
 
-        data = self.client.post("/machine/own", json=payload)
+        data = self.client.post("/machine/own", json=payload, api_version="v5")
         return data.get("success", False) or data.get("status") == "success"
 
     def get_machine_activity(self, machine_id: int) -> list[dict]:

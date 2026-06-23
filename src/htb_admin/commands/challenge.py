@@ -456,7 +456,9 @@ def submit(
                 raise typer.Exit(1)
 
             # Validate difficulty only when explicitly provided
-            if difficulty is not None and (difficulty < 10 or difficulty > 100 or difficulty % 10 != 0):
+            if difficulty is not None and (
+                difficulty < 10 or difficulty > 100 or difficulty % 10 != 0
+            ):
                 print_error(
                     "Difficulty must be a multiple of 10 between 10 and 100 (e.g. 10, 20, ... 100)"
                 )
