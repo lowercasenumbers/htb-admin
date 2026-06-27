@@ -64,6 +64,10 @@ class Machine(BaseModel):
     stars: float | None = None
     recommended: int | None = None
 
+    # v5 API field names
+    releaseDate: datetime | None = None
+    state: str | None = None
+
     # Additional info
     description: str | None = None
     synopsis: str | None = None
@@ -73,6 +77,10 @@ class Machine(BaseModel):
 
     def model_post_init(self, __context: Any) -> None:
         """Post-initialization to handle field mappings."""
+        # v5 API uses releaseDate; v4 used release
+        if self.release is None and self.releaseDate is not None:
+            self.release = self.releaseDate
+
         # Prefer difficultyText over difficulty if available
         if self.difficultyText:
             self.difficulty = self.difficultyText

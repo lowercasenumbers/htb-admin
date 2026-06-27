@@ -560,69 +560,49 @@ class MachineAPI:
         """
         Get the upcoming unreleased machine.
 
-        Since HTB only has one unreleased machine at a time,
-        this returns the single pending release machine.
+        HTB doesn't expose unreleased machines in any listing endpoint, but
+        they are accessible via /machine/profile/{id}. Strategy: find the
+        highest known machine ID from the active list, then probe the next
+        few IDs (which increment by 3) for one with a future release date.
 
         Returns:
             Unreleased machine if found, None otherwise
         """
-        # Try to get unreleased/upcoming machines
-        unreleased_endpoints = [
-            "/machine/unreleased",
-            "/machine/upcoming",
-            "/machines/unreleased",
-            "/machines/upcoming",
-        ]
+        from datetime import timezone
 
-        for endpoint in unreleased_endpoints:
-            try:
-                print_debug(f"Trying endpoint: {endpoint}")
-                data = self.client.get(endpoint)
+        now = datetime.now(timezone.utc)
 
-                # Handle different response formats
-                machines_data = None
-                if isinstance(data, list):
-                    machines_data = data
-                elif "data" in data:
-                    machines_data = (
-                        data["data"] if isinstance(data["data"], list) else [data["data"]]
-                    )
-                elif "machines" in data:
-                    machines_data = data["machines"]
-                elif "info" in data:
-                    # Single machine in info
-                    print_debug(f"Endpoint {endpoint} returned machine in 'info' key")
-                    return Machine(**data["info"])
-
-                if machines_data:
-                    # Return the first unreleased machine
-                    for item in machines_data:
-                        if isinstance(item, dict):
-                            machine = Machine(**item)
-                            # Verify it's actually unreleased
-                            if not machine.is_released:
-                                print_debug(
-                                    f"Endpoint {endpoint} returned unreleased machine: id={machine.id}, name={machine.name}"
-                                )
-                                return machine
-
-            except Exception as e:
-                print_debug(f"Endpoint {endpoint} failed: {e}")
-                continue
-
-        # Fallback: Search through all machines for unreleased ones
-        print_debug("All unreleased endpoints failed, falling back to full machine list scan")
+        # Step 1: find the highest known machine ID from the active list
+        highest_id = 0
         try:
-            all_machines = self.list_machines(active=True, retired=False)
-            for machine in all_machines:
-                # Check if machine has a future release date
-                if machine.release and not machine.is_released:
-                    print_debug(
-                        f"Found unreleased machine via fallback: id={machine.id}, name={machine.name}"
-                    )
-                    return machine
-        except Exception:
-            pass
+            data = self.client.get("/machine/paginated", params={"sort": "id", "sortDir": "desc", "per_page": 1}, retries=0)
+            machines_data = data.get("data", []) if isinstance(data, dict) else data
+            if machines_data and isinstance(machines_data[0], dict):
+                highest_id = machines_data[0].get("id", 0)
+                print_debug(f"Highest known machine ID from paginated list: {highest_id}")
+        except Exception as e:
+            print_debug(f"Could not determine highest machine ID: {e}")
+
+        # Step 2: probe the next few IDs (HTB increments by 3, check up to +15)
+        if highest_id:
+            for candidate_id in range(highest_id + 3, highest_id + 19, 3):
+                try:
+                    print_debug(f"Probing machine id={candidate_id}")
+                    data = self.client.get(f"/machine/profile/{candidate_id}", retries=0)
+                    info = data.get("info", data) if isinstance(data, dict) else {}
+                    if not isinstance(info, dict) or "id" not in info:
+                        continue
+                    machine = Machine(**info)
+                    if machine.release:
+                        release_time = machine.release
+                        if release_time.tzinfo is None:
+                            release_time = release_time.replace(tzinfo=timezone.utc)
+                        if release_time > now:
+                            print_debug(f"Found upcoming machine: id={machine.id}, name={machine.name}, release={release_time}")
+                            return machine
+                except Exception as e:
+                    print_debug(f"Probe id={candidate_id} failed: {e}")
+                    continue
 
         return None
 
