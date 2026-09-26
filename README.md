@@ -51,7 +51,7 @@ htb-admin init
 ```
 
 This will:
-- Prompt for your HTB API token ([get it here](https://app.hackthebox.com/profile/settings))
+- Prompt for your HTB API token ([get it here](https://app.hackthebox.com/account-settings))
 - Test your connection
 - Create default configuration
 

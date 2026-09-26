@@ -103,5 +103,5 @@ def run_init() -> None:
     console.print(f"\nConfiguration saved to: {get_config_dir() / 'config.yaml'}")
     console.print("\nYou can now use htb-admin commands:")
     console.print("  htb-admin machine start <machine-name>")
-    console.print("  htb-admin info user")
+    console.print("  htb-admin user info")
     console.print("  htb-admin machine list\n")
