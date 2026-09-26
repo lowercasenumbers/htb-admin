@@ -575,7 +575,11 @@ class MachineAPI:
         # Step 1: find the highest known machine ID from the active list
         highest_id = 0
         try:
-            data = self.client.get("/machine/paginated", params={"sort": "id", "sortDir": "desc", "per_page": 1}, retries=0)
+            data = self.client.get(
+                "/machine/paginated",
+                params={"sort": "id", "sortDir": "desc", "per_page": 1},
+                retries=0,
+            )
             machines_data = data.get("data", []) if isinstance(data, dict) else data
             if machines_data and isinstance(machines_data[0], dict):
                 highest_id = machines_data[0].get("id", 0)
@@ -598,7 +602,9 @@ class MachineAPI:
                         if release_time.tzinfo is None:
                             release_time = release_time.replace(tzinfo=timezone.utc)
                         if release_time > now:
-                            print_debug(f"Found upcoming machine: id={machine.id}, name={machine.name}, release={release_time}")
+                            print_debug(
+                                f"Found upcoming machine: id={machine.id}, name={machine.name}, release={release_time}"
+                            )
                             return machine
                 except Exception as e:
                     print_debug(f"Probe id={candidate_id} failed: {e}")
