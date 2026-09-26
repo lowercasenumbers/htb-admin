@@ -70,16 +70,21 @@ class TestMachineAPI:
         """Test getting unreleased machine when one exists."""
         future_release = datetime.now(timezone.utc) + timedelta(days=2)
 
-        mock_htb_client.get.return_value = {
-            "info": {
-                "id": 3,
-                "name": "UnreleasedBox",
-                "os": "Linux",
-                "difficulty": "Hard",
-                "points": 40,
-                "release": future_release.isoformat(),
-            }
-        }
+        # First call: /machine/paginated returns highest known ID
+        # Subsequent calls: /machine/profile/{id} probes return the unreleased machine
+        mock_htb_client.get.side_effect = [
+            {"data": [{"id": 600}]},
+            {
+                "info": {
+                    "id": 603,
+                    "name": "UnreleasedBox",
+                    "os": "Linux",
+                    "difficulty": "Hard",
+                    "points": 40,
+                    "release": future_release.isoformat(),
+                }
+            },
+        ]
 
         api = MachineAPI(mock_htb_client)
         result = api.get_unreleased_machine()
